@@ -1,0 +1,27 @@
+{
+  "name": "oncampus-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.3.4",
+  "scripts": {
+    "dev:backend": "pnpm --filter @oncampus/backend dev",
+    "dev:frontend": "pnpm --filter @oncampus/frontend dev",
+    "dev": "pnpm --parallel dev",
+    "build": "pnpm --filter @oncampus/shared build && pnpm --filter @oncampus/backend build && pnpm --filter @oncampus/frontend build",
+    "test": "pnpm --recursive test",
+    "typecheck": "pnpm --recursive typecheck",
+    "lint": "pnpm --recursive lint",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.20.0",
+    "eslint": "^9.20.0",
+    "eslint-config-prettier": "^10.0.1",
+    "globals": "^15.14.0",
+    "prettier": "^3.5.1",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.24.0"
+  }
+}
