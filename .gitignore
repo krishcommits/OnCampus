@@ -1,0 +1,35 @@
+# Local environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Dependency directories
+node_modules/
+vendor/
+.venv/
+venv/
+ENV/
+env/
+
+# Build artifacts and logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+logs/
+*.log
+dist/
+build/
+out/
+coverage/
+
+# OS/IDE generated files
+.DS_Store
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
