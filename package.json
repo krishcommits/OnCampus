@@ -13,7 +13,10 @@
     "typecheck": "pnpm --recursive typecheck",
     "lint": "pnpm --recursive lint",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",
-    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "db:migrate": "pnpm --filter @oncampus/backend db:migrate",
+    "db:migrate:down": "pnpm --filter @oncampus/backend db:migrate:down",
+    "db:seed": "pnpm --filter @oncampus/backend db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.20.0",

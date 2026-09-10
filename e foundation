@@ -1,0 +1,486 @@
+warning: in the working copy of 'package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/backend/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/backend/src/db/index.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/backend/tests/health.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'pnpm-lock.yaml', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/package.json b/package.json[m
+[1mindex e9e8813..2c11115 100644[m
+[1m--- a/package.json[m
+[1m+++ b/package.json[m
+[36m@@ -13,7 +13,10 @@[m
+     "typecheck": "pnpm --recursive typecheck",[m
+     "lint": "pnpm --recursive lint",[m
+     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md}\"",[m
+[31m-    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""[m
+[32m+[m[32m    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",[m
+[32m+[m[32m    "db:migrate": "pnpm --filter @oncampus/backend db:migrate",[m
+[32m+[m[32m    "db:migrate:down": "pnpm --filter @oncampus/backend db:migrate:down",[m
+[32m+[m[32m    "db:seed": "pnpm --filter @oncampus/backend db:seed"[m
+   },[m
+   "devDependencies": {[m
+     "@eslint/js": "^9.20.0",[m
+[1mdiff --git a/packages/backend/package.json b/packages/backend/package.json[m
+[1mindex 7bcd10e..2310338 100644[m
+[1m--- a/packages/backend/package.json[m
+[1m+++ b/packages/backend/package.json[m
+[36m@@ -10,7 +10,10 @@[m
+     "start": "node dist/index.js",[m
+     "typecheck": "tsc --noEmit",[m
+     "lint": "eslint .",[m
+[31m-    "test": "vitest run"[m
+[32m+[m[32m    "test": "vitest run",[m
+[32m+[m[32m    "db:migrate": "tsx src/db/cli.ts migrate",[m
+[32m+[m[32m    "db:migrate:down": "tsx src/db/cli.ts rollback",[m
+[32m+[m[32m    "db:seed": "tsx src/db/cli.ts seed"[m
+   },[m
+   "dependencies": {[m
+     "@fastify/cors": "^10.0.2",[m
+[36m@@ -18,11 +21,16 @@[m
+     "@oncampus/shared": "workspace:*",[m
+     "dotenv": "^16.4.7",[m
+     "fastify": "^5.2.1",[m
+[32m+[m[32m    "kysely": "^0.27.5",[m
+[32m+[m[32m    "pg": "^8.13.3",[m
+     "pino": "^9.6.0",[m
+[32m+[m[32m    "uuidv7": "^1.0.2",[m
+     "zod": "^3.24.2"[m
+   },[m
+   "devDependencies": {[m
+     "@types/node": "^22.13.4",[m
+[32m+[m[32m    "@types/pg": "^8.11.11",[m
+[32m+[m[32m    "pg-mem": "^3.0.4",[m
+     "pino-pretty": "^13.0.0",[m
+     "tsx": "^4.19.3",[m
+     "typescript": "^5.7.3",[m
+[1mdiff --git a/packages/backend/src/db/index.ts b/packages/backend/src/db/index.ts[m
+[1mindex 1712bca..5089a46 100644[m
+[1m--- a/packages/backend/src/db/index.ts[m
+[1m+++ b/packages/backend/src/db/index.ts[m
+[36m@@ -1,24 +1,4 @@[m
+[31m-import { DependencyStatus } from '@oncampus/shared';[m
+[31m-[m
+[31m-/**[m
+[31m- * Database Foundation Interface Placeholder for Phase 1[m
+[31m- *[m
+[31m- * In Phase 1, this will be initialized with Kysely and connection pooling.[m
+[31m- * In Phase 0, it explicitly and honestly reports that the database layer is not configured.[m
+[31m- */[m
+[31m-[m
+[31m-export interface DatabaseHealthCheck {[m
+[31m-  isHealthy: boolean;[m
+[31m-  status: DependencyStatus;[m
+[31m-  message?: string;[m
+[31m-}[m
+[31m-[m
+[31m-export async function checkDatabaseHealth(): Promise<DatabaseHealthCheck> {[m
+[31m-  // Phase 0: Database connection is not yet configured or connected (deferred to Phase 1)[m
+[31m-  return {[m
+[31m-    isHealthy: false,[m
+[31m-    status: 'not_configured',[m
+[31m-    message:[m
+[31m-      'Database connection is not configured in Phase 0 (pending Phase 1 Kysely initialization)',[m
+[31m-  };[m
+[31m-}[m
+[32m+[m[32mexport * from './types.js';[m
+[32m+[m[32mexport * from './client.js';[m
+[32m+[m[32mexport * from './migrator.js';[m
+[32m+[m[32mexport * from './seed.js';[m
+[1mdiff --git a/packages/backend/tests/health.test.ts b/packages/backend/tests/health.test.ts[m
+[1mindex 1bcdb9d..f49e8ab 100644[m
+[1m--- a/packages/backend/tests/health.test.ts[m
+[1m+++ b/packages/backend/tests/health.test.ts[m
+[36m@@ -1,22 +1,29 @@[m
+ import { describe, it, expect, beforeAll, afterAll } from 'vitest';[m
+ import { FastifyInstance } from 'fastify';[m
+[32m+[m[32mimport { newDb } from 'pg-mem';[m
+[32m+[m[32mimport { Kysely, PostgresDialect } from 'kysely';[m
+[32m+[m[32mimport pg from 'pg';[m
+ import { buildServer } from '../src/server.js';[m
+ import { loadConfig } from '../src/config/index.js';[m
+[32m+[m[32mimport { setCustomDb, closeDb } from '../src/db/client.js';[m
+[32m+[m[32mimport { Database } from '../src/db/types.js';[m
+ import { HealthResponseSchema, ReadinessResponseSchema } from '@oncampus/shared';[m
+ [m
+[31m-describe('Backend Health & Readiness Endpoints', () => {[m
+[32m+[m[32mdescribe('Backend Health & Readiness Endpoints (Phase 1)', () => {[m
+   let app: FastifyInstance;[m
+ [m
+   beforeAll(async () => {[m
+     const config = loadConfig({[m
+       NODE_ENV: 'test',[m
+       LOG_LEVEL: 'fatal',[m
+[32m+[m[32m      DATABASE_URL: 'postgresql://test:test@localhost:5432/oncampus_test',[m
+     });[m
+     app = await buildServer(config);[m
+     await app.ready();[m
+   });[m
+ [m
+   afterAll(async () => {[m
+[32m+[m[32m    await closeDb();[m
+     await app.close();[m
+   });[m
+ [m
+[36m@@ -34,7 +41,45 @@[m [mdescribe('Backend Health & Readiness Endpoints', () => {[m
+     expect(response.headers['x-request-id']).toBeDefined();[m
+   });[m
+ [m
+[31m-  it('GET /ready returns 503 and not_ready in Phase 0 (database not_configured)', async () => {[m
+[32m+[m[32m  it('GET /ready returns 200 and ready when database connection is healthy', async () => {[m
+[32m+[m[32m    const mem = newDb();[m
+[32m+[m[32m    const adapter = mem.adapters.createPg();[m
+[32m+[m[32m    const testDb = new Kysely<Database>({[m
+[32m+[m[32m      dialect: new PostgresDialect({[m
+[32m+[m[32m        pool: new adapter.Pool(),[m
+[32m+[m[32m      }),[m
+[32m+[m[32m    });[m
+[32m+[m
+[32m+[m[32m    setCustomDb(testDb);[m
+[32m+[m
+[32m+[m[32m    const response = await app.inject({[m
+[32m+[m[32m      method: 'GET',[m
+[32m+[m[32m      url: '/ready',[m
+[32m+[m[32m    });[m
+[32m+[m
+[32m+[m[32m    expect(response.statusCode).toBe(200);[m
+[32m+[m[32m    const body = JSON.parse(response.body);[m
+[32m+[m[32m    const parseResult = ReadinessResponseSchema.safeParse(body);[m
+[32m+[m[32m    expect(parseResult.success).toBe(true);[m
+[32m+[m[32m    expect(body.status).toBe('ready');[m
+[32m+[m[32m    expect(body.checks.database.status).toBe('healthy');[m
+[32m+[m[32m  });[m
+[32m+[m
+[32m+[m[32m  it('GET /ready returns 503 and not_ready when database is unavailable', async () => {[m
+[32m+[m[32m    // Inject a failing database instance[m
+[32m+[m[32m    const failingDb = new Kysely<Database>({[m
+[32m+[m[32m      dialect: new PostgresDialect({[m
+[32m+[m[32m        pool: {[m
+[32m+[m[32m          connect: async () => {[m
+[32m+[m[32m            throw new Error('Connection refused at localhost:5432');[m
+[32m+[m[32m          },[m
+[32m+[m[32m          end: async () => {},[m
+[32m+[m[32m        } as unknown as pg.Pool,[m
+[32m+[m[32m      }),[m
+[32m+[m[32m    });[m
+[32m+[m
+[32m+[m[32m    setCustomDb(failingDb);[m
+[32m+[m
+     const response = await app.inject({[m
+       method: 'GET',[m
+       url: '/ready',[m
+[36m@@ -45,8 +90,8 @@[m [mdescribe('Backend Health & Readiness Endpoints', () => {[m
+     const parseResult = ReadinessResponseSchema.safeParse(body);[m
+     expect(parseResult.success).toBe(true);[m
+     expect(body.status).toBe('not_ready');[m
+[31m-    expect(body.checks.database.status).toBe('not_configured');[m
+[31m-    expect(body.checks.database.message).toContain('not configured in Phase 0');[m
+[32m+[m[32m    expect(body.checks.database.status).toBe('unavailable');[m
+[32m+[m[32m    expect(body.checks.database.message).toContain('Connection refused');[m
+   });[m
+ [m
+   it('propagates client-supplied X-Request-Id', async () => {[m
+[1mdiff --git a/pnpm-lock.yaml b/pnpm-lock.yaml[m
+[1mindex 03348f2..113e503 100644[m
+[1m--- a/pnpm-lock.yaml[m
+[1m+++ b/pnpm-lock.yaml[m
+[36m@@ -148,9 +148,18 @@[m [mimporters:[m
+       fastify:[m
+         specifier: ^5.2.1[m
+         version: 5.12.3[m
+[32m+[m[32m      kysely:[m
+[32m+[m[32m        specifier: ^0.27.5[m
+[32m+[m[32m        version: 0.27.6[m
+[32m+[m[32m      pg:[m
+[32m+[m[32m        specifier: ^8.13.3[m
+[32m+[m[32m        version: 8.23.0[m
+       pino:[m
+         specifier: ^9.6.0[m
+         version: 9.14.0[m
+[32m+[m[32m      uuidv7:[m
+[32m+[m[32m        specifier: ^1.0.2[m
+[32m+[m[32m        version: 1.2.1[m
+       zod:[m
+         specifier: ^3.24.2[m
+         version: 3.25.76[m
+[36m@@ -158,6 +167,12 @@[m [mimporters:[m
+       '@types/node':[m
+         specifier: ^22.13.4[m
+         version: 22.20.1[m
+[32m+[m[32m      '@types/pg':[m
+[32m+[m[32m        specifier: ^8.11.11[m
+[32m+[m[32m        version: 8.23.1[m
+[32m+[m[32m      pg-mem:[m
+[32m+[m[32m        specifier: ^3.0.4[m
+[32m+[m[32m        version: 3.0.14(kysely@0.27.6)[m
+       pino-pretty:[m
+         specifier: ^13.0.0[m
+         version: 13.1.3[m
+[36m@@ -841,6 +856,9 @@[m [mpackages:[m
+   '@types/node@22.20.1':[m
+     resolution: {integrity: sha512-EANqOCF9QFyra+4pfxUcX9STKJpCLjMbObVzljIJomAWSnuSIEAvyzEU53GaajbXJEgdh0iEcPL+DGvpUd4k1Q==}[m
+ [m
+[32m+[m[32m  '@types/pg@8.23.1':[m
+[32m+[m[32m    resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}[m
+[32m+[m
+   '@types/react-dom@19.2.7':[m
+     resolution: {integrity: sha512-I8bPpDLcHBv1qiIiXDCy71Rt8eQDKJP0sMSWJphDdAcdqiJ1sGpZamavoEIRZmYzjia9LuEb2HlYdDpmoENpvQ==}[m
+     peerDependencies:[m
+[36m@@ -1000,6 +1018,18 @@[m [mpackages:[m
+     resolution: {integrity: sha512-b6Ilus+c3RrdDk+JhLKUAQfzzgLEPy6wcXqS7f/xe1EETvsDP6GORG7SFuOs6cID5YkqchW/LXZbX5bc8j7ZcQ==}[m
+     engines: {node: '>=8'}[m
+ [m
+[32m+[m[32m  call-bind-apply-helpers@1.0.2:[m
+[32m+[m[32m    resolution: {integrity: sha512-Sp1ablJ0ivDkSzjcaJdxEunN5/XvksFJ2sMBFfq6x0ryhQV/2b/KwFe21cMpmHtPOSij8K99/wSfoEuTObmuMQ==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+[32m+[m[32m  call-bind@1.0.9:[m
+[32m+[m[32m    resolution: {integrity: sha512-a/hy+pNsFUTR+Iz8TCJvXudKVLAnz/DyeSUo10I5yvFDQJBFU2s9uqQpoSrJlroHUKoKqzg+epxyP9lqFdzfBQ==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+[32m+[m[32m  call-bound@1.0.4:[m
+[32m+[m[32m    resolution: {integrity: sha512-+ys997U96po4Kx/ABpBCqhA9EuxJaQWDQg7295H4hBphv3IZg0boBKuwYpt4YXp6MZ5AmZQnU/tyMTlRpaSejg==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   callsites@3.1.0:[m
+     resolution: {integrity: sha512-P8BjAsXvZS+VIDUI11hHCQEv74YT67YUi5JJFNWIqL235sBmjX4+qx9Muvls5ivyNENctx46xQLQ3aTuE7ssaQ==}[m
+     engines: {node: '>=6'}[m
+[36m@@ -1032,6 +1062,9 @@[m [mpackages:[m
+   colorette@2.0.20:[m
+     resolution: {integrity: sha512-IfEDxwoWIjkeXL1eXcDiow4UbKjhLdq6/EuSVR9GMN7KVH3r9gQ83e73hsz1Nd1T3ijd5xv1wcWRYO+D6kCI2w==}[m
+ [m
+[32m+[m[32m  commander@2.20.3:[m
+[32m+[m[32m    resolution: {integrity: sha512-GpVkmM8vF2vQUkj2LvZmD35JxeJOLCwJ9cUkugyk2nuhbv3+mJvpLYYt+0+USMxE+oj+ey/lJEnhZw75x/OMcQ==}[m
+[32m+[m
+   concat-map@0.0.1:[m
+     resolution: {integrity: sha512-/Srv4dswyQNBfohGpz9o6Yb3Gz3SrUDqBH5rTuhGR7ahtlbYKnVxw2bCFMRljaA7EXHaXZ8wsHdodFvbkhKmqg==}[m
+ [m
+[36m@@ -1065,6 +1098,10 @@[m [mpackages:[m
+   deep-is@0.1.4:[m
+     resolution: {integrity: sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==}[m
+ [m
+[32m+[m[32m  define-data-property@1.1.4:[m
+[32m+[m[32m    resolution: {integrity: sha512-rBMvIzlpA8v6E+SJZoo++HAYqsLrkg7MSfIinMPFhmkorw7X+dOXVJQs+QT69zGkzMyfDnIMN2Wid1+NbL3T+A==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   dequal@2.0.3:[m
+     resolution: {integrity: sha512-0je+qPKHEMohvfRTCEo3CrPG6cAzAYgmzKyxRiYSSDkS6eGJdyVJm7WaYA5ECaAD9wLB2T4EEeymA5aFVcYXCA==}[m
+     engines: {node: '>=6'}[m
+[36m@@ -1073,16 +1110,35 @@[m [mpackages:[m
+     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}[m
+     engines: {node: '>=8'}[m
+ [m
+[32m+[m[32m  discontinuous-range@1.0.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-c68LpLbO+7kP/b1Hr1qs8/BJ09F5khZGTxqxZuhzxpmwJKOgRFHJWIb9/KmqnqHhLdO55aOxFH/EGBvUQbL/RQ==}[m
+[32m+[m
+   dotenv@16.6.1:[m
+     resolution: {integrity: sha512-uBq4egWHTcTt33a72vpSG0z3HnPuIl6NqYcTrKEg2azoEyl2hpW0zqlxysq2pK9HlDIHyHyakeYaYnSAwd8bow==}[m
+     engines: {node: '>=12'}[m
+ [m
+[32m+[m[32m  dunder-proto@1.0.1:[m
+[32m+[m[32m    resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   end-of-stream@1.4.5:[m
+     resolution: {integrity: sha512-ooEGc6HP26xXq/N+GCGOT0JKCLDGrq2bQUZrQ7gyrJiZANJ/8YDTxTpQBXGMn+WbIQXNVpyWymm7KYVICQnyOg==}[m
+ [m
+[32m+[m[32m  es-define-property@1.0.1:[m
+[32m+[m[32m    resolution: {integrity: sha512-e3nRfgfUZ4rNGL232gUgX06QNyyez04KdjFrF+LTRoOXmrOgFKDg4BCdsjW8EnT69eqdYGmRpJwiPVYNrCaW3g==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+[32m+[m[32m  es-errors@1.3.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-Zf5H2Kxt2xjTvbJvP2ZWLEICxA6j+hAmMzIlypy4xcBg1vKVnx89Wy0GbS+kf5cwCVFFzdCFh2XSCFNULS6csw==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   es-module-lexer@1.7.0:[m
+     resolution: {integrity: sha512-jEQoCwk8hyb2AZziIOLhDqpm5+2ww5uIE6lkO/6jcOCusfk6LhMHpXXfBLXTZ7Ydyt0j4VoUQv6uGNYbdW+kBA==}[m
+ [m
+[32m+[m[32m  es-object-atoms@1.1.2:[m
+[32m+[m[32m    resolution: {integrity: sha512-HWcBoN6NileqtSydK2FqHbS/LoDd2pqrnQHLyJzBj4kOp/ky2MWMN694xOfkK8/SnUsW2DH7EfyVlydKCsm1Zw==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   esbuild@0.28.2:[m
+     resolution: {integrity: sha512-HKVLS8dvII+xoKW9kmqxbRKrnWEXfJJr/FZhhJmiqIB0e053QNYFqOBouTMO/k5sID4MvCiUCvv8b9M4h32wIA==}[m
+     engines: {node: '>=18'}[m
+[36m@@ -1227,6 +1283,20 @@[m [mpackages:[m
+     engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}[m
+     os: [darwin][m
+ [m
+[32m+[m[32m  function-bind@1.1.2:[m
+[32m+[m[32m    resolution: {integrity: sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==}[m
+[32m+[m
+[32m+[m[32m  functional-red-black-tree@1.0.1:[m
+[32m+[m[32m    resolution: {integrity: sha512-dsKNQNdj6xA3T+QlADDA7mOSlX0qiMINjn0cgr+eGHGsbSHzTabcIogz2+p/iqP1Xs6EP/sS2SbqH+brGTbq0g==}[m
+[32m+[m
+[32m+[m[32m  get-intrinsic@1.3.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-9fSjSaos/fRIVIp+xSJlE6lfwhES7LNtKaCBIamHsjr2na1BiABJPo0mOjjz8GJDURarmCPGqaiVg5mfjb98CQ==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+[32m+[m[32m  get-proto@1.0.1:[m
+[32m+[m[32m    resolution: {integrity: sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   glob-parent@6.0.2:[m
+     resolution: {integrity: sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==}[m
+     engines: {node: '>=10.13.0'}[m
+[36m@@ -1239,10 +1309,25 @@[m [mpackages:[m
+     resolution: {integrity: sha512-7ACyT3wmyp3I61S4fG682L0VA2RGD9otkqGJIwNUMF1SWUombIIk+af1unuDYgMm082aHYwD+mzJvv9Iu8dsgg==}[m
+     engines: {node: '>=18'}[m
+ [m
+[32m+[m[32m  gopd@1.2.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   has-flag@4.0.0:[m
+     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}[m
+     engines: {node: '>=8'}[m
+ [m
+[32m+[m[32m  has-property-descriptors@1.0.2:[m
+[32m+[m[32m    resolution: {integrity: sha512-55JNKuIW+vq4Ke1BjOTjM2YctQIvCT7GFzHwmfZPGo5wnrgkid0YQtnAleFSqumZm4az3n2BS+erby5ipJdgrg==}[m
+[32m+[m
+[32m+[m[32m  has-symbols@1.1.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+[32m+[m[32m  hasown@2.0.4:[m
+[32m+[m[32m    resolution: {integrity: sha512-T2UbfbBEF32wiepXIsMlTW9+dDYC6wMh/t/vYA4tuOMKqWz/n3vr1NFSxQiyP+zk2mXsoMA/i/7qV6LKut1t1A==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   helmet@8.3.0:[m
+     resolution: {integrity: sha512-Qgpiaws3Sm30Av8Eah6sjMCZZwjlBu+E68rhpCWBshY1lb09HtLwj5GviX0OyQIn+ulUS0iX0AxN5n3tLZzz1w==}[m
+     engines: {node: '>=18.0.0'}[m
+[36m@@ -1258,6 +1343,9 @@[m [mpackages:[m
+     resolution: {integrity: sha512-brTTsvFRt5C1gGHtPst/281UjPD5t9fBqbgoMPlVWy11ZLTPfu7HxK4ZYqO9H7o/yC9rSTCI85EaQ4OoY12qYw==}[m
+     engines: {node: '>= 4'}[m
+ [m
+[32m+[m[32m  immutable@4.3.9:[m
+[32m+[m[32m    resolution: {integrity: sha512-ObHy4YN7ycwZOUCLI1/6svfyAFu7vL8RhAvVu/bh/RZW9EPlOyDaQ9jDQWCtdqzaXUjgXZCW1migtHE7YI7UGQ==}[m
+[32m+[m
+   import-fresh@3.3.1:[m
+     resolution: {integrity: sha512-TR3KfrTZTYLPB6jUjfx6MF9WcWrHL9su5TObK4ZkYgBdWKPOFoSoQIdEuTuR82pmtxH2spWG9h6etwfr1pLBqQ==}[m
+     engines: {node: '>=6'}[m
+[36m@@ -1278,6 +1366,9 @@[m [mpackages:[m
+     resolution: {integrity: sha512-xelSayHH36ZgE7ZWhli7pW34hNbNl8Ojv5KVmkJD4hBdD3th8Tfk9vYasLM+mXWOZhFkgZfxhLSnrwRr4elSSg==}[m
+     engines: {node: '>=0.10.0'}[m
+ [m
+[32m+[m[32m  isarray@2.0.5:[m
+[32m+[m[32m    resolution: {integrity: sha512-xHjhDr3cNBK0BzdUJSPXZntQUx/mwMS5Rw4A7lPJ90XGAO6ISP/ePDNuo0vhqOZU+UD5JoodwCAAoZQd3FeAKw==}[m
+[32m+[m
+   isexe@2.0.0:[m
+     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}[m
+ [m
+[36m@@ -1307,9 +1398,20 @@[m [mpackages:[m
+   json-stable-stringify-without-jsonify@1.0.1:[m
+     resolution: {integrity: sha512-Bdboy+l7tA3OGW6FjyFHWkP5LuByj1Tk33Ljyq0axyzdk9//JSi2u3fP1QSmd1KNwq6VOKYGlAu87CisVir6Pw==}[m
+ [m
+[32m+[m[32m  json-stable-stringify@1.3.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-qtYiSSFlwot9XHtF9bD9c7rwKjr+RecWT//ZnPvSmEjpV5mmPOCN4j8UjY5hbjNkOwZ/jQv3J6R1/pL7RwgMsg==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+[32m+[m[32m  jsonify@0.0.1:[m
+[32m+[m[32m    resolution: {integrity: sha512-2/Ki0GcmuqSrgFyelQq9M05y7PS0mEwuIzrf3f1fPqkVDVRvZrPZtVSMHxdgo8Aq0sxAOb/cr2aqqA3LeWHVPg==}[m
+[32m+[m
+   keyv@4.5.4:[m
+     resolution: {integrity: sha512-oxVHkHR/EJf2CNXnWxRLW6mg7JyCCUcG0DtEGmL2ctUo1PNTin1PUil+r/+4r5MpVgC/fn1kjsx7mjSujKqIpw==}[m
+ [m
+[32m+[m[32m  kysely@0.27.6:[m
+[32m+[m[32m    resolution: {integrity: sha512-FIyV/64EkKhJmjgC0g2hygpBv5RNWVPyNCqSAD7eTCv6eFWNIi4PN1UvdSJGicN/o35bnevgis4Y0UDC0qi8jQ==}[m
+[32m+[m[32m    engines: {node: '>=14.0.0'}[m
+[32m+[m
+   levn@0.4.1:[m
+     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}[m
+     engines: {node: '>= 0.8.0'}[m
+[36m@@ -1327,9 +1429,17 @@[m [mpackages:[m
+   loupe@3.2.1:[m
+     resolution: {integrity: sha512-CdzqowRJCeLU72bHvWqwRBBlLcMEtIvGrlvef74kMnV2AolS9Y8xUv1I0U/MNAWMhBlKIoyuEgoJ0t/bbwHbLQ==}[m
+ [m
+[32m+[m[32m  lru-cache@6.0.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==}[m
+[32m+[m[32m    engines: {node: '>=10'}[m
+[32m+[m
+   magic-string@0.30.21:[m
+     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}[m
+ [m
+[32m+[m[32m  math-intrinsics@1.1.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   minimatch@10.2.6:[m
+     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}[m
+     engines: {node: 18 || 20 || >=22}[m
+[36m@@ -1343,6 +1453,12 @@[m [mpackages:[m
+   mnemonist@0.40.0:[m
+     resolution: {integrity: sha512-kdd8AFNig2AD5Rkih7EPCXhu/iMvwevQFX/uEiGhZyPZi7fHqOoF4V4kHLpCfysxXMgQ4B52kdPMCwARshKvEg==}[m
+ [m
+[32m+[m[32m  moment@2.30.1:[m
+[32m+[m[32m    resolution: {integrity: sha512-uEmtNhbDOrWPFS+hdjFCBfy9f2YoyzRpwcl+DqpC6taX21FzsTLQVbMV/W7PzNSX6x/bhC1zA3c2UQ5NzH6how==}[m
+[32m+[m
+[32m+[m[32m  moo@0.5.3:[m
+[32m+[m[32m    resolution: {integrity: sha512-m2fmM2dDm7GZQsY7KK2cme8agi+AAljILjQnof7p1ZMDe6dQ4bdnSMx0cPppudoeNv5hEFQirN6u+O4fDE0IWA==}[m
+[32m+[m
+   ms@2.1.3:[m
+     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}[m
+ [m
+[36m@@ -1354,6 +1470,10 @@[m [mpackages:[m
+   natural-compare@1.4.0:[m
+     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}[m
+ [m
+[32m+[m[32m  nearley@2.20.1:[m
+[32m+[m[32m    resolution: {integrity: sha512-+Mc8UaAebFzgV+KpI5n7DasuuQCHA89dmwm7JXw3TV43ukfNQ9DnBH3Mdb2g/I4Fdxc26pwimBWvjIw0UAILSQ==}[m
+[32m+[m[32m    hasBin: true[m
+[32m+[m
+   next@15.5.25:[m
+     resolution: {integrity: sha512-OMWNulIIqKM2ykvC2qMjIt0IoavB4UB2SCs4iXJ6z6847FvyH8jBmBWcvrF5iuhTu8Przh20Fo/aoszIdqx4PA==}[m
+     engines: {node: ^18.18.0 || ^19.8.0 || >= 20.0.0}[m
+[36m@@ -1375,6 +1495,14 @@[m [mpackages:[m
+       sass:[m
+         optional: true[m
+ [m
+[32m+[m[32m  object-hash@2.2.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-gScRMn0bS5fH+IuwyIFgnh9zBdo4DV+6GhygmWM9HyNJSgS0hScp1f5vjtm7oIIOiT9trXrShAkLFSc2IqKNgw==}[m
+[32m+[m[32m    engines: {node: '>= 6'}[m
+[32m+[m
+[32m+[m[32m  object-keys@1.1.1:[m
+[32m+[m[32m    resolution: {integrity: sha512-NuAESUOUMrlIXOfHKzD6bpPu3tYt3xvjNdRIQ+FeT0lNb4K8WR70CaDxhuNguS2XG+GjkyMwOzsN5ZktImfhLA==}[m
+[32m+[m[32m    engines: {node: '>= 0.4'}[m
+[32m+[m
+   obliterator@2.0.5:[m
+     resolution: {integrity: sha512-42CPE9AhahZRsMNslczq0ctAEtqk8Eka26QofnqC346BZdHDySk3LWka23LI7ULIw11NmltpiLagIq8gBozxTw==}[m
+ [m
+[36m@@ -1416,6 +1544,78 @@[m [mpackages:[m
+     resolution: {integrity: sha512-//nshmD55c46FuFw26xV/xFAaB5HF9Xdap7HJBBnrKdAd6/GxDBaNA1870O79+9ueg61cZLSVc+OaFlfmObYVQ==}[m
+     engines: {node: '>= 14.16'}[m
+ [m
+[32m+[m[32m  pg-cloudflare@1.4.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-Vo7z/6rrQYxpNRylp4Tlob2elzbh+N/MOQbxFVWCxS7oEx6jF53GTJFxK2WWpKuBRkmiin4Mt+xofFDjx09R0A==}[m
+[32m+[m
+[32m+[m[32m  pg-connection-string@2.14.0:[m
+[32m+[m[32m    resolution: {integrity: sha512-XwWDGcLRGCXAR8F/AM5bG7Q+A3Wm2s6QeEjlOKZLlH3UYcguiqCWKyWXVag5TLTIjR7oOJUY8kcADaZgWPyLeg==}[m
+[32m+[m
+[32m+[m[32m  pg-int8@1.0.1:[m
+[32m+[m[32m    resolution: {integrity: sha512-WCtabS6t3c8SkpDBUlb1kjOs7l66xsGdKpIPZsg4wR+B3+u9UAum2odSsF9tnvxg80h4ZxLWMy4pRjOsFIqQpw==}[m
+[32m+[m[32m    engines: {node: '>=4.0.0'}[m
+[32m+[m
+[32m+[m[32m  pg-mem@3.0.14:[m
+[32m+[m[32m    resolution: {integrity: sha512-G9m8OD0A+YS083smidSUJddTX2dEDPT8mRMG3sQGNiGfS/mkvAgd9Kf1/onD5633bFN7HcQK/Tn2x7qjBMFRUQ==}[m
+[32m+[m[32m    peerDependencies:[m
+[32m+[m[32m      '@mikro-orm/core': '>=4.5.3'[m
+[32m+[m[32m      '@mikro-orm/postgresql': '>=4.5.3'[m
+[32m+[m[32m      knex: '>=0.20'[m
+[32m+[m[32m      kysely: '>=0.26'[m
+[32m+[m[32m      mikro-orm: '*'[m
+[32m+[m[32m      pg-promise: '>=10.8.7'[m
+[32m+[m[32m      pg-server: ^0.1.5[m
+[32m+[m[32m      postgres: ^3.4.4[m
+[32m+[m[32m      slonik: '>=23.0.1'[m
+[32m+[m[32m      typeorm: '>=0.2.29'[m
+[32m+[m[32m    peerDependenciesMeta:[m
+[32m+[m[32m      '@mikro-orm/core':[m
+[32m+[m[32m        optional: true[m
+[32m+[m[32m      '@mikro-orm/postgresql':[m
+[32m+[m[32m        optional: true[m
+[32m+[m[32m      knex:[m
+[32m+[m[32m        optional: true[m
+[32m+[m[32m      kysely:[m
+[32m+[m[32m        optional: true[m
+[32m+[m[32m      mikro-orm:[m
+[32m+[m[32m        optional: true[m
+[3
