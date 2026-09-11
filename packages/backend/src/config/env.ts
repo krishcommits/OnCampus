@@ -10,6 +10,14 @@ export const EnvSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
   DATABASE_URL: z.string().optional(),
+  AUTH_PROVIDER_TYPE: z.enum(['supabase', 'mock']).default('supabase'),
+  SUPABASE_URL: z.string().optional(),
+  SUPABASE_ANON_KEY: z.string().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  SUPABASE_JWT_SECRET: z.string().optional(),
+  ALLOWED_CAMPUS_EMAIL_DOMAINS: z
+    .string()
+    .default('campus.edu,student.campus.edu,staff.campus.edu'),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;

@@ -16,11 +16,14 @@
     "db:seed": "tsx src/db/cli.ts seed"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.2",
     "@fastify/cors": "^10.0.2",
     "@fastify/helmet": "^13.0.1",
     "@oncampus/shared": "workspace:*",
+    "@supabase/supabase-js": "^2.116.0",
     "dotenv": "^16.4.7",
     "fastify": "^5.2.1",
+    "jose": "^6.2.12",
     "kysely": "^0.27.5",
     "pg": "^8.13.3",
     "pino": "^9.6.0",

@@ -1,0 +1,24 @@
+warning: in the working copy of 'packages/backend/.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/backend/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/backend/src/config/env.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/backend/src/server.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/frontend/.env.example', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/frontend/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/frontend/src/app/layout.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/frontend/src/app/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/shared/src/schemas/index.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'packages/shared/src/types/index.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'pnpm-lock.yaml', LF will be replaced by CRLF the next time Git touches it
+ packages/backend/.env.example          |  10 [32m++[m[31m-[m
+ packages/backend/package.json          |   3 [32m+[m
+ packages/backend/src/config/env.ts     |   8 [32m+++[m
+ packages/backend/src/server.ts         |  23 [32m+++++++[m
+ packages/frontend/.env.example         |   4 [32m++[m
+ packages/frontend/package.json         |   2 [32m+[m
+ packages/frontend/src/app/layout.tsx   |  49 [32m+++++++++[m[31m-----[m
+ packages/frontend/src/app/page.tsx     |  70 [32m+++++++++++++++++[m[31m---[m
+ packages/frontend/tsconfig.tsbuildinfo |   2 [32m+[m[31m-[m
+ packages/shared/src/schemas/index.ts   |   1 [32m+[m
+ packages/shared/src/types/index.ts     |   2 [32m+[m[31m-[m
+ pnpm-lock.yaml                         | 114 [32m+++++++++++++++++++++++++++++++++[m
+ 12 files changed, 259 insertions(+), 29 deletions(-)

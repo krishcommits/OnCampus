@@ -1,9 +1,14 @@
 import fastify, { FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
+import fastifyCookie from '@fastify/cookie';
 import { EnvConfig } from './config/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { healthRoutes } from './routes/health.js';
+import { authRoutes } from './routes/auth.js';
+import { getIdentityProvider } from './auth/identity-provider.js';
+import { AuthService } from './auth/auth-service.js';
+import { createAuthMiddleware } from './auth/middleware.js';
 
 export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
   const isDev = config.NODE_ENV === 'development';
@@ -36,6 +41,9 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
     contentSecurityPolicy: config.NODE_ENV === 'production',
   });
 
+  // Cookie support
+  await app.register(fastifyCookie);
+
   // CORS configuration
   await app.register(cors, {
     origin: config.CORS_ORIGIN,
@@ -50,8 +58,23 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
     reply.header('x-request-id', request.id);
   });
 
+  // Database and Auth Service Dependency Wiring
+  const idp = getIdentityProvider(config);
+  const authService = new AuthService(null, idp, config);
+  const authMiddleware = createAuthMiddleware(authService);
+
+  // Decorate fastify with auth utilities
+  app.decorate('authService', authService);
+  app.decorate('authMiddleware', authMiddleware);
+
   // Register Routes
   await app.register(healthRoutes);
+  await app.register(authRoutes, {
+    prefix: '/api/v1/auth',
+    authService,
+    authMiddleware,
+    config,
+  });
 
   return app;
 }
