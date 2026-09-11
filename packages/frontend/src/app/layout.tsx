@@ -1,49 +1,49 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { AuthProvider } from '../context/auth-context';
-import Link from 'next/link';
+import { ThemeProvider } from '../context/theme-context';
 
 export const metadata: Metadata = {
-  title: 'OnCampus - Operations Platform',
-  description: 'Campus operations, issue reporting, and management platform',
+  title: 'OnCampus — Operations & Facility Platform',
+  description:
+    'A unified, transparent operations and facility management platform for modern university campuses.',
+  icons: {
+    icon: '/brand/oncampus-logo.png',
+  },
 };
+
+const themeInitScript = `
+  (function() {
+    try {
+      var match = document.cookie.match(/oncampus-theme=([^;]+)/);
+      var stored = match ? match[1] : null;
+      var theme = stored === 'dark' || stored === 'system' ? stored : 'light';
+      var resolved = theme;
+      if (theme === 'system') {
+        resolved = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', theme);
+      if (resolved === 'dark') {
+        document.documentElement.classList.add('dark');
+        document.documentElement.classList.remove('light');
+      } else {
+        document.documentElement.classList.add('light');
+        document.documentElement.classList.remove('dark');
+      }
+    } catch (e) {}
+  })();
+`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body>
-        <AuthProvider>
-          <header
-            style={{ borderBottom: '1px solid var(--border)', backgroundColor: 'var(--card)' }}
-          >
-            <div
-              className="container"
-              style={{
-                padding: '1rem',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}
-            >
-              <Link href="/" style={{ textDecoration: 'none' }}>
-                <h1
-                  style={{
-                    fontSize: '1.25rem',
-                    fontWeight: 'bold',
-                    color: 'var(--primary)',
-                    margin: 0,
-                  }}
-                >
-                  OnCampus
-                </h1>
-              </Link>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                <span className="badge">Phase 2 Auth Foundation</span>
-              </div>
-            </div>
-          </header>
-          <main className="container">{children}</main>
-        </AuthProvider>
+        <ThemeProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

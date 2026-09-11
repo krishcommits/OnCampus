@@ -25,6 +25,7 @@ build/
 out/
 .next/
 coverage/
+*.tsbuildinfo
 
 # OS/IDE generated files
 .DS_Store
