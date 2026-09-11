@@ -7,9 +7,16 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
 import { userRoutes } from './routes/users.js';
+import { locationRoutes } from './routes/locations.js';
+import { taxonomyRoutes } from './routes/taxonomy.js';
+import { mediaRoutes } from './routes/media.js';
 import { getIdentityProvider } from './auth/identity-provider.js';
 import { AuthService } from './auth/auth-service.js';
 import { UserService } from './services/user-service.js';
+import { LocationService } from './services/location-service.js';
+import { TaxonomyService } from './services/taxonomy-service.js';
+import { MediaService } from './services/media-service.js';
+import { getStorageProvider } from './storage/index.js';
 import { createAuthMiddleware } from './auth/middleware.js';
 
 export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
@@ -60,15 +67,23 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
     reply.header('x-request-id', request.id);
   });
 
-  // Database, Auth Service, and User Service Dependency Wiring
+  // Database, Storage, Auth, Location, Taxonomy, and Media Dependency Wiring
   const idp = getIdentityProvider(config);
+  const storageProvider = getStorageProvider(config);
   const authService = new AuthService(null, idp, config);
   const userService = new UserService(null);
+  const locationService = new LocationService(null);
+  const taxonomyService = new TaxonomyService(null);
+  const mediaService = new MediaService(storageProvider, null);
   const authMiddleware = createAuthMiddleware(authService);
 
-  // Decorate fastify with auth and user utilities
+  // Decorate fastify with utilities
   app.decorate('authService', authService);
   app.decorate('userService', userService);
+  app.decorate('locationService', locationService);
+  app.decorate('taxonomyService', taxonomyService);
+  app.decorate('mediaService', mediaService);
+  app.decorate('storageProvider', storageProvider);
   app.decorate('authMiddleware', authMiddleware);
 
   // Register Routes
@@ -82,6 +97,21 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
   await app.register(userRoutes, {
     prefix: '/api/v1',
     userService,
+    authMiddleware,
+  });
+  await app.register(locationRoutes, {
+    prefix: '/api/v1',
+    locationService,
+    authMiddleware,
+  });
+  await app.register(taxonomyRoutes, {
+    prefix: '/api/v1',
+    taxonomyService,
+    authMiddleware,
+  });
+  await app.register(mediaRoutes, {
+    prefix: '/api/v1',
+    mediaService,
     authMiddleware,
   });
 
