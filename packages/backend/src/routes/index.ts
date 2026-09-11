@@ -4,3 +4,6 @@ export * from './users.js';
 export * from './locations.js';
 export * from './taxonomy.js';
 export * from './media.js';
+export * from './reports.js';
+export * from './staff-reports.js';
+export * from './admin-reports.js';
