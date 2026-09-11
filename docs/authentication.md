@@ -99,20 +99,23 @@ erDiagram
 - **`STAFF`**: Operational management for assigned tickets and authorized departments.
 - **`ADMIN`**: Global operational authority across all departments, taxonomy, users, and audit logs.
 
-### Scoped Departmental Permissions (`staff_department_scopes`):
-A staff member can belong to one or more departments with explicit operational flags:
+### Scoped Departmental Permissions (`staff_department_scopes` & `department_memberships`):
+A staff member can belong to one or more departments (`department_memberships`) with explicit operational permissions (`staff_department_scopes`):
 - `can_assign_reports`: Authorized to assign reports within the department.
 - `can_view_department_analytics`: Authorized to view department metrics.
 - `can_manage_department_staff`: Authorized to manage technicians within the department.
 
-### Middleware Enforcers:
-- **`authMiddleware.authenticate`**: Extracts Bearer token or session cookie, verifies session via `IdentityProvider`, resolves user context from database, and attaches `request.user`. (Returns HTTP 401 if invalid).
-- **`authMiddleware.requireRole(...roles)`**: Asserts `request.user.role` is in the allowed list. (Returns HTTP 403 if unauthorized).
-- **`authMiddleware.requireDepartmentScope(scopeKey)`**: Asserts `request.user` holds the specific permission for the target department. (Returns HTTP 403 if unauthorized).
+### Middleware Enforcers (`packages/backend/src/auth/middleware.ts`):
+- **`authMiddleware.authenticate` / `authMiddleware.requireAuthenticatedUser`**: Extracts Bearer token or HttpOnly session cookie (`oncampus_access_token`), verifies session via `IdentityProvider`, resolves complete user context from database (role, profiles, memberships, scopes), and attaches `request.user`. (Returns HTTP 401 if invalid).
+- **`authMiddleware.requireRole(...roles)` / `authMiddleware.requireAnyRole(...roles)`**: Asserts `request.user.role` matches one of the specified allowed roles. (Returns HTTP 403 if unauthorized).
+- **`authMiddleware.requireDepartmentScope(scopeKey, getDepartmentId?)`**: Asserts `request.user` holds the specific permission flag for the target department (via route param `deptId`/`departmentId` or custom getter). ADMIN users possess global bypass across all departments. (Returns HTTP 403 if unauthorized).
+- **`authMiddleware.requireOwnershipOrRole(getOwnerId, ...allowedRoles)`**: Insecure Direct Object Reference (IDOR) guard asserting that the authenticated user owns the resource (`request.user.id === ownerId`) or belongs to an allowed override role (e.g. `ADMIN`). (Returns HTTP 403 if unauthorized).
 
 ---
 
-## 5. Authentication REST Endpoints (`/api/v1/auth`)
+## 5. Authentication & Current-User API Endpoints
+
+### Authentication Endpoints (`/api/v1/auth`)
 
 | Method | Endpoint | Description | Access |
 | :--- | :--- | :--- | :--- |
@@ -123,6 +126,20 @@ A staff member can belong to one or more departments with explicit operational f
 | `POST` | `/api/v1/auth/forgot-password` | Request password reset email instructions | Public |
 | `POST` | `/api/v1/auth/reset-password` | Complete password reset using token | Public |
 | `POST` | `/api/v1/auth/verify-email` | Confirm email address with token | Public |
+
+### Current-User & Profile Endpoints (`/api/v1`)
+
+| Method | Endpoint | Description | Access |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/student/profile` | Retrieve student profile details | STUDENT, ADMIN |
+| `PATCH` | `/api/v1/student/profile` | Update student editable fields (`phoneNumber`, `academicDepartment`) | STUDENT |
+| `GET` | `/api/v1/staff/profile` | Retrieve staff profile, department memberships, and scopes | STAFF, ADMIN |
+| `PATCH` | `/api/v1/staff/profile` | Update staff editable fields (`officeLocation`, `title`) | STAFF |
+| `PATCH` | `/api/v1/admin/users/:id/role` | Update user role and assign departmental scopes atomically with audit log | ADMIN |
+
+### Privilege Escalation Protections:
+- **Strict Zod Schemas**: Profile update schemas (`UpdateStudentProfileSchema`, `UpdateStaffProfileSchema`) use `.strict()` mode to reject forbidden fields (e.g. `role`, `studentIdNumber`, `employeeIdNumber`, `departmentScopes`) with HTTP 400 Validation Error.
+- **Atomic Role Transitions**: Administrative role promotion/demotion updates `users.role`, creates `staff_profiles` if required, updates `department_memberships` and `staff_department_scopes`, and inserts an append-only `audit_logs` record inside a single database transaction.
 
 ---
 

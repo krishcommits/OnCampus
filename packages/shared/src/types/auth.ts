@@ -7,6 +7,7 @@ import {
   ResetPasswordRequestSchema,
   VerifyEmailRequestSchema,
   DepartmentScopeSchema,
+  DepartmentMembershipSchema,
   StudentProfileSchema,
   StaffProfileSchema,
   AuthUserSchema,
@@ -24,6 +25,7 @@ export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>;
 export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
 export type VerifyEmailRequest = z.infer<typeof VerifyEmailRequestSchema>;
 export type DepartmentScope = z.infer<typeof DepartmentScopeSchema>;
+export type DepartmentMembership = z.infer<typeof DepartmentMembershipSchema>;
 export type StudentProfile = z.infer<typeof StudentProfileSchema>;
 export type StaffProfile = z.infer<typeof StaffProfileSchema>;
 export type AuthUser = z.infer<typeof AuthUserSchema>;

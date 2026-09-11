@@ -11,11 +11,20 @@ declare module 'fastify' {
 
 export interface AuthMiddleware {
   authenticate: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  requireAuthenticatedUser: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
   requireRole: (
+    ...allowedRoles: UserRole[]
+  ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  requireAnyRole: (
     ...allowedRoles: UserRole[]
   ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
   requireDepartmentScope: (
     scopeKey: 'canAssignReports' | 'canViewDepartmentAnalytics' | 'canManageDepartmentStaff',
+    getDepartmentId?: (request: FastifyRequest) => string | undefined,
+  ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  requireOwnershipOrRole: (
+    getOwnerId: (request: FastifyRequest) => string | undefined | Promise<string | undefined>,
+    ...allowedRoles: UserRole[]
   ) => (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
 }
 
@@ -42,7 +51,7 @@ export function createAuthMiddleware(authService: AuthService): AuthMiddleware {
       reply.code(401).send({
         error: {
           code: 'UNAUTHORIZED',
-          message: 'Authentication required. Please provide a valid Bearer token.',
+          message: 'Authentication required. Please provide a valid session or Bearer token.',
           requestId: request.id,
         },
       });
@@ -86,12 +95,14 @@ export function createAuthMiddleware(authService: AuthService): AuthMiddleware {
             requestId: request.id,
           },
         });
+        return;
       }
     };
   };
 
   const requireDepartmentScope = (
     scopeKey: 'canAssignReports' | 'canViewDepartmentAnalytics' | 'canManageDepartmentStaff',
+    getDepartmentId?: (request: FastifyRequest) => string | undefined,
   ) => {
     return async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
       if (!request.user) {
@@ -122,13 +133,23 @@ export function createAuthMiddleware(authService: AuthService): AuthMiddleware {
       }
 
       const params = request.params as Record<string, string | undefined>;
-      const targetDeptId = params?.deptId || params?.departmentId;
+      const targetDeptId = getDepartmentId
+        ? getDepartmentId(request)
+        : params?.deptId || params?.departmentId;
+
+      if (!targetDeptId) {
+        reply.code(400).send({
+          error: {
+            code: 'BAD_REQUEST',
+            message: 'Department identifier is required to verify scoped permissions.',
+            requestId: request.id,
+          },
+        });
+        return;
+      }
 
       const hasScope = request.user.departmentScopes.some((scope) => {
-        if (targetDeptId && scope.departmentId !== targetDeptId) {
-          return false;
-        }
-        return scope[scopeKey] === true;
+        return scope.departmentId === targetDeptId && scope[scopeKey] === true;
       });
 
       if (!hasScope) {
@@ -139,13 +160,51 @@ export function createAuthMiddleware(authService: AuthService): AuthMiddleware {
             requestId: request.id,
           },
         });
+        return;
+      }
+    };
+  };
+
+  const requireOwnershipOrRole = (
+    getOwnerId: (request: FastifyRequest) => string | undefined | Promise<string | undefined>,
+    ...allowedRoles: UserRole[]
+  ) => {
+    return async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+      if (!request.user) {
+        reply.code(401).send({
+          error: {
+            code: 'UNAUTHORIZED',
+            message: 'Authentication required.',
+            requestId: request.id,
+          },
+        });
+        return;
+      }
+
+      if (allowedRoles.includes(request.user.role)) {
+        return;
+      }
+
+      const ownerId = await getOwnerId(request);
+      if (!ownerId || ownerId !== request.user.id) {
+        reply.code(403).send({
+          error: {
+            code: 'FORBIDDEN',
+            message: 'Access denied. You do not own this resource or have sufficient privileges.',
+            requestId: request.id,
+          },
+        });
+        return;
       }
     };
   };
 
   return {
     authenticate,
+    requireAuthenticatedUser: authenticate,
     requireRole,
+    requireAnyRole: requireRole,
     requireDepartmentScope,
+    requireOwnershipOrRole,
   };
 }

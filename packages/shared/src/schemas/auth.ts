@@ -50,6 +50,14 @@ export const DepartmentScopeSchema = z.object({
   canManageDepartmentStaff: z.boolean(),
 });
 
+export const DepartmentMembershipSchema = z.object({
+  id: z.string().uuid(),
+  departmentId: z.string().uuid(),
+  departmentCode: z.string(),
+  departmentName: z.string(),
+  isPrimary: z.boolean(),
+});
+
 export const StudentProfileSchema = z.object({
   studentIdNumber: z.string(),
   academicDepartment: z.string().nullable().optional(),
@@ -72,6 +80,7 @@ export const AuthUserSchema = z.object({
   isActive: z.boolean(),
   studentProfile: StudentProfileSchema.nullable().optional(),
   staffProfile: StaffProfileSchema.nullable().optional(),
+  departmentMemberships: z.array(DepartmentMembershipSchema).default([]),
   departmentScopes: z.array(DepartmentScopeSchema),
   createdAt: z.string(),
 });

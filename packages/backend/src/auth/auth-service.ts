@@ -5,6 +5,7 @@ import {
   AuthResponse,
   AuthMeResponse,
   DepartmentScope,
+  DepartmentMembership,
   StudentProfile,
   StaffProfile,
 } from '@oncampus/shared';
@@ -156,6 +157,7 @@ export class AuthService {
             phoneNumber: request.phoneNumber || null,
           },
           staffProfile: null,
+          departmentMemberships: [],
           departmentScopes: [],
           createdAt: new Date().toISOString(),
         },
@@ -283,6 +285,7 @@ export class AuthService {
 
     let studentProfile: StudentProfile | null = null;
     let staffProfile: StaffProfile | null = null;
+    let departmentMemberships: DepartmentMembership[] = [];
     let departmentScopes: DepartmentScope[] = [];
 
     if (user.role === 'STUDENT') {
@@ -315,6 +318,29 @@ export class AuthService {
           operationalStatus: stp.operational_status,
         };
       }
+
+      // Load departmental memberships
+      const memberships = await this.db
+        .selectFrom('department_memberships as dm')
+        .innerJoin('departments as d', 'd.id', 'dm.department_id')
+        .where('dm.user_id', '=', userId)
+        .where('d.is_active', '=', true)
+        .select([
+          'dm.id as id',
+          'd.id as departmentId',
+          'd.code as departmentCode',
+          'd.name as departmentName',
+          'dm.is_primary as isPrimary',
+        ])
+        .execute();
+
+      departmentMemberships = memberships.map((m) => ({
+        id: m.id,
+        departmentId: m.departmentId,
+        departmentCode: m.departmentCode,
+        departmentName: m.departmentName,
+        isPrimary: m.isPrimary,
+      }));
 
       // Load departmental scopes
       const scopes = await this.db
@@ -351,6 +377,7 @@ export class AuthService {
       providerSubjectId: providerSubjectId || '',
       studentProfile,
       staffProfile,
+      departmentMemberships,
       departmentScopes,
       createdAt: user.created_at.toISOString(),
     };

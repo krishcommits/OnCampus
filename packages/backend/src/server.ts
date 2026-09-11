@@ -6,8 +6,10 @@ import { EnvConfig } from './config/index.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
+import { userRoutes } from './routes/users.js';
 import { getIdentityProvider } from './auth/identity-provider.js';
 import { AuthService } from './auth/auth-service.js';
+import { UserService } from './services/user-service.js';
 import { createAuthMiddleware } from './auth/middleware.js';
 
 export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
@@ -58,13 +60,15 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
     reply.header('x-request-id', request.id);
   });
 
-  // Database and Auth Service Dependency Wiring
+  // Database, Auth Service, and User Service Dependency Wiring
   const idp = getIdentityProvider(config);
   const authService = new AuthService(null, idp, config);
+  const userService = new UserService(null);
   const authMiddleware = createAuthMiddleware(authService);
 
-  // Decorate fastify with auth utilities
+  // Decorate fastify with auth and user utilities
   app.decorate('authService', authService);
+  app.decorate('userService', userService);
   app.decorate('authMiddleware', authMiddleware);
 
   // Register Routes
@@ -74,6 +78,11 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
     authService,
     authMiddleware,
     config,
+  });
+  await app.register(userRoutes, {
+    prefix: '/api/v1',
+    userService,
+    authMiddleware,
   });
 
   return app;

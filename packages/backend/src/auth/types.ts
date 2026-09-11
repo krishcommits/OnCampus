@@ -1,4 +1,10 @@
-import { UserRole, StudentProfile, StaffProfile, DepartmentScope } from '@oncampus/shared';
+import {
+  UserRole,
+  StudentProfile,
+  StaffProfile,
+  DepartmentScope,
+  DepartmentMembership,
+} from '@oncampus/shared';
 
 export interface AuthUserIdentity {
   providerSubjectId: string;
@@ -33,6 +39,7 @@ export interface AuthenticatedUser {
   providerSubjectId: string;
   studentProfile?: StudentProfile | null;
   staffProfile?: StaffProfile | null;
+  departmentMemberships: DepartmentMembership[];
   departmentScopes: DepartmentScope[];
   createdAt: string;
 }
