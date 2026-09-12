@@ -11,7 +11,7 @@ import {
   MediaUploadUrlResponse,
   MediaDownloadUrlResponse,
 } from '@oncampus/shared';
-import { ApiError } from './api-client.js';
+import { ApiError } from './api-client';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 

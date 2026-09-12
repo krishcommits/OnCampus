@@ -3,24 +3,23 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { HomeIcon, ClipboardListIcon, PlusIcon, BellIcon, UserIcon } from '../ui/icons';
 
 export interface MobileBottomNavProps {
   unreadAlertsCount?: number;
-  onReportClick?: () => void;
 }
 
-export function MobileBottomNav({ unreadAlertsCount = 0, onReportClick }: MobileBottomNavProps) {
+export function MobileBottomNav({ unreadAlertsCount = 0 }: MobileBottomNavProps) {
   const pathname = usePathname();
 
-  const isHome = pathname === '/';
-  const isReports = pathname === '/reports';
-  const isAlerts = pathname === '/alerts';
-  const isProfile = pathname === '/profile';
+  const isHome = pathname === '/' || pathname === '/dashboard';
+  const isReports = pathname.startsWith('/reports') && pathname !== '/reports/new';
+  const isAlerts = pathname.startsWith('/alerts');
+  const isProfile = pathname.startsWith('/profile');
 
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="glass-nav oncampus-mobile-nav"
       style={{
         position: 'fixed',
         bottom: 0,
@@ -30,16 +29,15 @@ export function MobileBottomNav({ unreadAlertsCount = 0, onReportClick }: Mobile
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-around',
-        padding: '0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom, 0px)) 0.5rem',
-        borderTop: '1px solid var(--border-glass)',
-        backgroundColor: 'var(--bg-surface-glass)',
-        backdropFilter: 'var(--blur-nav)',
-        WebkitBackdropFilter: 'var(--blur-nav)',
+        padding: '0.375rem 0.5rem calc(0.375rem + env(safe-area-inset-bottom, 0px)) 0.5rem',
+        borderTop: '1px solid var(--border-subtle)',
+        backgroundColor: 'var(--bg-surface-card)',
+        boxShadow: '0 -4px 20px rgba(0, 0, 0, 0.05)',
       }}
     >
       {/* 1. Home */}
       <Link
-        href="/"
+        href="/dashboard"
         aria-label="Home"
         style={{
           display: 'flex',
@@ -48,20 +46,17 @@ export function MobileBottomNav({ unreadAlertsCount = 0, onReportClick }: Mobile
           justifyContent: 'center',
           minWidth: '44px',
           minHeight: '44px',
-          padding: '4px 8px',
+          padding: '4px',
           color: isHome ? 'var(--brand-primary)' : 'var(--text-secondary)',
           textDecoration: 'none',
           gap: '2px',
-          transition: 'color var(--transition-fast)',
         }}
       >
-        <span aria-hidden="true" style={{ fontSize: '1.25rem' }}>
-          🏠
-        </span>
-        <span style={{ fontSize: '0.6875rem', fontWeight: isHome ? 600 : 400 }}>Home</span>
+        <HomeIcon size={20} color={isHome ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
+        <span style={{ fontSize: '0.6875rem', fontWeight: isHome ? 700 : 500 }}>Home</span>
       </Link>
 
-      {/* 2. My Reports */}
+      {/* 2. Reports */}
       <Link
         href="/reports"
         aria-label="My Reports"
@@ -72,44 +67,39 @@ export function MobileBottomNav({ unreadAlertsCount = 0, onReportClick }: Mobile
           justifyContent: 'center',
           minWidth: '44px',
           minHeight: '44px',
-          padding: '4px 8px',
+          padding: '4px',
           color: isReports ? 'var(--brand-primary)' : 'var(--text-secondary)',
           textDecoration: 'none',
           gap: '2px',
-          transition: 'color var(--transition-fast)',
         }}
       >
-        <span aria-hidden="true" style={{ fontSize: '1.25rem' }}>
-          📋
-        </span>
-        <span style={{ fontSize: '0.6875rem', fontWeight: isReports ? 600 : 400 }}>Reports</span>
+        <ClipboardListIcon
+          size={20}
+          color={isReports ? 'var(--brand-primary)' : 'var(--text-secondary)'}
+        />
+        <span style={{ fontSize: '0.6875rem', fontWeight: isReports ? 700 : 500 }}>Reports</span>
       </Link>
 
-      {/* 3. Elevated Center Action: Report */}
-      <div style={{ position: 'relative', marginTop: '-20px' }}>
+      {/* 3. Elevated Center Action: Report Issue */}
+      <div style={{ position: 'relative', marginTop: '-18px' }}>
         <Link
-          href="/showcase"
-          onClick={onReportClick}
-          aria-label="Create Report"
+          href="/reports/new"
+          aria-label="Report Issue"
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: '52px',
-            height: '52px',
+            width: '50px',
+            height: '50px',
             borderRadius: '50%',
             backgroundColor: 'var(--brand-primary)',
-            color: '#FFFFFF',
-            boxShadow: '0 4px 14px rgba(37, 99, 235, 0.4)',
+            color: '#ffffff',
+            boxShadow: '0 4px 14px rgba(29, 104, 230, 0.4)',
             textDecoration: 'none',
-            fontSize: '1.75rem',
-            fontWeight: 400,
             transition: 'transform var(--transition-fast)',
           }}
         >
-          <span aria-hidden="true" style={{ lineHeight: 1 }}>
-            +
-          </span>
+          <PlusIcon size={24} color="#ffffff" />
         </Link>
       </div>
 
@@ -125,24 +115,21 @@ export function MobileBottomNav({ unreadAlertsCount = 0, onReportClick }: Mobile
           justifyContent: 'center',
           minWidth: '44px',
           minHeight: '44px',
-          padding: '4px 8px',
+          padding: '4px',
           color: isAlerts ? 'var(--brand-primary)' : 'var(--text-secondary)',
           textDecoration: 'none',
           gap: '2px',
-          transition: 'color var(--transition-fast)',
         }}
       >
-        <span aria-hidden="true" style={{ fontSize: '1.25rem' }}>
-          🔔
-        </span>
-        <span style={{ fontSize: '0.6875rem', fontWeight: isAlerts ? 600 : 400 }}>Alerts</span>
+        <BellIcon size={20} color={isAlerts ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
+        <span style={{ fontSize: '0.6875rem', fontWeight: isAlerts ? 700 : 500 }}>Alerts</span>
         {unreadAlertsCount > 0 && (
           <span
             aria-hidden="true"
             style={{
               position: 'absolute',
               top: '4px',
-              right: '12px',
+              right: '8px',
               width: '8px',
               height: '8px',
               borderRadius: '50%',
@@ -163,17 +150,14 @@ export function MobileBottomNav({ unreadAlertsCount = 0, onReportClick }: Mobile
           justifyContent: 'center',
           minWidth: '44px',
           minHeight: '44px',
-          padding: '4px 8px',
+          padding: '4px',
           color: isProfile ? 'var(--brand-primary)' : 'var(--text-secondary)',
           textDecoration: 'none',
           gap: '2px',
-          transition: 'color var(--transition-fast)',
         }}
       >
-        <span aria-hidden="true" style={{ fontSize: '1.25rem' }}>
-          👤
-        </span>
-        <span style={{ fontSize: '0.6875rem', fontWeight: isProfile ? 600 : 400 }}>Profile</span>
+        <UserIcon size={20} color={isProfile ? 'var(--brand-primary)' : 'var(--text-secondary)'} />
+        <span style={{ fontSize: '0.6875rem', fontWeight: isProfile ? 700 : 500 }}>Profile</span>
       </Link>
     </nav>
   );

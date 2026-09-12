@@ -2,89 +2,83 @@
 
 import React from 'react';
 import { useTheme } from '../../context/theme-context';
-import { cn } from '../../lib/utils';
+import { SunIcon, MoonIcon, ChevronRightIcon } from '../ui/icons';
 
-interface ThemeToggleProps {
+export interface ThemeToggleProps {
+  variant?: 'pill' | 'sidebar-item';
   className?: string;
-  showLabel?: boolean;
 }
 
-export function ThemeToggle({ className, showLabel = false }: ThemeToggleProps) {
-  const { theme, resolvedTheme, toggleTheme, setTheme } = useTheme();
+export function ThemeToggle({ variant = 'sidebar-item' }: ThemeToggleProps) {
+  const { theme, setTheme, resolvedTheme } = useTheme();
 
-  return (
-    <div
-      className={cn('inline-flex items-center gap-1', className)}
-      style={{ display: 'inline-flex', alignItems: 'center' }}
-    >
+  const handleToggle = () => {
+    if (theme === 'system') {
+      setTheme(resolvedTheme === 'dark' ? 'light' : 'dark');
+    } else if (theme === 'light') {
+      setTheme('dark');
+    } else {
+      setTheme('light');
+    }
+  };
+
+  const isDark = resolvedTheme === 'dark';
+
+  if (variant === 'pill') {
+    return (
       <button
-        type="button"
-        onClick={toggleTheme}
-        aria-label={`Current theme is ${theme} (${resolvedTheme} mode). Click to toggle theme.`}
-        title={`Theme: ${theme.toUpperCase()} (Click to switch)`}
+        onClick={handleToggle}
+        aria-label={`Current theme: ${theme}. Switch to ${isDark ? 'light' : 'dark'} mode`}
         style={{
-          minWidth: '44px',
-          minHeight: '44px',
-          padding: '0.5rem 0.75rem',
-          display: 'inline-flex',
+          display: 'flex',
           alignItems: 'center',
-          justifyContent: 'center',
           gap: '0.5rem',
-          borderRadius: 'var(--radius-md)',
-          backgroundColor: 'transparent',
+          padding: '0.375rem 0.75rem',
+          borderRadius: 'var(--radius-full)',
           border: '1px solid var(--border-subtle)',
-          color: 'var(--text-primary)',
+          backgroundColor: 'var(--bg-surface-card)',
+          color: 'var(--text-secondary)',
           cursor: 'pointer',
-          fontSize: '0.875rem',
+          fontSize: '0.8125rem',
           fontWeight: 500,
           transition: 'all var(--transition-fast)',
         }}
       >
-        {resolvedTheme === 'dark' ? (
-          <span aria-hidden="true" style={{ fontSize: '1.125rem' }}>
-            🌙
-          </span>
-        ) : (
-          <span aria-hidden="true" style={{ fontSize: '1.125rem' }}>
-            ☀️
-          </span>
-        )}
-        {showLabel && <span style={{ textTransform: 'capitalize' }}>{theme}</span>}
+        {isDark ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+        <span>{isDark ? 'Light' : 'Dark'}</span>
       </button>
+    );
+  }
 
-      {/* Accessible direct theme pills */}
-      <div
-        role="group"
-        aria-label="Select color theme"
-        style={{
-          display: 'none',
-          gap: '2px',
-          backgroundColor: 'var(--brand-subtle)',
-          padding: '2px',
-          borderRadius: 'var(--radius-md)',
-        }}
-      >
-        {(['light', 'dark', 'system'] as const).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTheme(t)}
-            aria-pressed={theme === t}
-            style={{
-              padding: '4px 8px',
-              fontSize: '0.75rem',
-              borderRadius: 'var(--radius-sm)',
-              border: 'none',
-              backgroundColor: theme === t ? 'var(--bg-surface-card)' : 'transparent',
-              color: theme === t ? 'var(--brand-primary)' : 'var(--text-secondary)',
-              fontWeight: theme === t ? 600 : 400,
-              cursor: 'pointer',
-            }}
-          >
-            {t}
-          </button>
-        ))}
+  return (
+    <button
+      onClick={handleToggle}
+      aria-label="Toggle visual theme"
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        width: '100%',
+        padding: '0.625rem 0.875rem',
+        borderRadius: 'var(--radius-md)',
+        border: 'none',
+        backgroundColor: 'transparent',
+        color: 'var(--text-secondary)',
+        cursor: 'pointer',
+        fontSize: '0.9375rem',
+        fontWeight: 500,
+        transition: 'all var(--transition-fast)',
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        {isDark ? (
+          <SunIcon size={18} color="var(--text-secondary)" />
+        ) : (
+          <MoonIcon size={18} color="var(--text-secondary)" />
+        )}
+        <span>Theme</span>
       </div>
-    </div>
+      <ChevronRightIcon size={16} color="var(--text-muted)" />
+    </button>
   );
 }

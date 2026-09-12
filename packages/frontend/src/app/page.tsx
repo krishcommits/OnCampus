@@ -2,194 +2,1050 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { AppShell } from '../components/shell/app-shell';
-import { Button } from '../components/ui/button';
-import { Card } from '../components/ui/card';
-import { GlassSurface } from '../components/ui/glass-surface';
-import { Badge } from '../components/ui/badge';
+import Image from 'next/image';
 
 export default function HomePage() {
   return (
-    <AppShell>
+    <div
+      style={{
+        minHeight: '100vh',
+        backgroundColor: '#ffffff',
+        color: '#111827',
+        fontFamily:
+          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        overflowX: 'hidden',
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+      }}
+    >
+      {/* Background Soft Atmospheric Depth */}
       <div
         style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '3.5rem',
-          maxWidth: '1100px',
+          position: 'absolute',
+          top: 0,
+          right: 0,
+          width: '65vw',
+          height: '100vh',
+          background:
+            'radial-gradient(ellipse at 70% 30%, rgba(224, 238, 252, 0.55) 0%, rgba(240, 246, 254, 0.3) 45%, rgba(255, 255, 255, 0) 75%)',
+          pointerEvents: 'none',
+          zIndex: 0,
+        }}
+      />
+
+      {/* Header */}
+      <header
+        style={{
+          position: 'relative',
+          zIndex: 30,
+          width: '100%',
+          maxWidth: '1280px',
           margin: '0 auto',
+          padding: '1.75rem 2.5rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
         }}
       >
-        {/* Hero Section */}
+        {/* Brand Wordmark with green dot */}
+        <Link
+          href="/"
+          style={{
+            textDecoration: 'none',
+            display: 'inline-flex',
+            alignItems: 'baseline',
+            gap: '1px',
+          }}
+        >
+          <span
+            style={{
+              fontSize: '1.45rem',
+              fontWeight: 800,
+              color: '#000000',
+              letterSpacing: '-0.03em',
+            }}
+          >
+            OnCampus
+          </span>
+          <span
+            style={{
+              display: 'inline-block',
+              width: '7px',
+              height: '7px',
+              borderRadius: '50%',
+              backgroundColor: '#10b981',
+              marginLeft: '2px',
+            }}
+          />
+        </Link>
+
+        {/* Center Navigation */}
+        <nav
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '2.5rem',
+          }}
+          className="landing-desktop-nav"
+        >
+          <a
+            href="#features"
+            style={{
+              color: '#374151',
+              fontSize: '0.9375rem',
+              fontWeight: 500,
+              textDecoration: 'none',
+              transition: 'color 0.15s ease',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#000000')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#374151')}
+          >
+            Features
+          </a>
+          <a
+            href="#how-it-works"
+            style={{
+              color: '#374151',
+              fontSize: '0.9375rem',
+              fontWeight: 500,
+              textDecoration: 'none',
+              transition: 'color 0.15s ease',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#000000')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#374151')}
+          >
+            How it works
+          </a>
+          <a
+            href="#about"
+            style={{
+              color: '#374151',
+              fontSize: '0.9375rem',
+              fontWeight: 500,
+              textDecoration: 'none',
+              transition: 'color 0.15s ease',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#000000')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#374151')}
+          >
+            About
+          </a>
+          <Link
+            href="/contact"
+            style={{
+              color: '#374151',
+              fontSize: '0.9375rem',
+              fontWeight: 500,
+              textDecoration: 'none',
+              transition: 'color 0.15s ease',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#000000')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#374151')}
+          >
+            Contact
+          </Link>
+        </nav>
+
+        {/* Right Sign In Button */}
+        <div>
+          <Link
+            href="/login"
+            style={{
+              backgroundColor: '#000000',
+              color: '#ffffff',
+              borderRadius: '9999px',
+              padding: '0.625rem 1.625rem',
+              fontSize: '0.9375rem',
+              fontWeight: 500,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              transition: 'transform 0.15s ease, background-color 0.15s ease',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#1f2937';
+              e.currentTarget.style.transform = 'translateY(-1px)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '#000000';
+              e.currentTarget.style.transform = 'translateY(0)';
+            }}
+          >
+            Sign in
+          </Link>
+        </div>
+      </header>
+
+      {/* Hero Container */}
+      <main
+        style={{
+          position: 'relative',
+          zIndex: 10,
+          flex: 1,
+          width: '100%',
+          maxWidth: '1280px',
+          margin: '0 auto',
+          padding: '1.5rem 2.5rem 4rem 2.5rem',
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1.05fr) minmax(0, 1.15fr)',
+          alignItems: 'center',
+          gap: '2.5rem',
+        }}
+        className="landing-hero-grid"
+      >
+        {/* Left Side: Headline & CTAs */}
         <section
           style={{
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center',
-            padding: '4rem 1rem 2rem 1rem',
-            gap: '1.25rem',
+            alignItems: 'flex-start',
+            zIndex: 10,
           }}
         >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Badge variant="STUDENT_CONFIRMED" showIcon>
-              OnCampus Operations Platform
-            </Badge>
-          </div>
-
+          {/* Main Headline */}
           <h1
-            className="text-display-hero"
-            style={{ maxWidth: '800px', color: 'var(--text-primary)' }}
+            style={{
+              fontSize: 'clamp(2.75rem, 5.2vw, 4.25rem)',
+              fontWeight: 800,
+              lineHeight: 1.06,
+              letterSpacing: '-0.038em',
+              color: '#000000',
+              margin: '0 0 1.5rem 0',
+            }}
           >
-            Report. Track. Resolve.
+            Drop your
+            <br />
+            complaints.
+            <br />
+            See real change.
           </h1>
 
+          {/* Supporting Copy */}
           <p
-            className="text-body-primary"
             style={{
-              maxWidth: '620px',
               fontSize: '1.125rem',
-              color: 'var(--text-secondary)',
-              lineHeight: 1.6,
+              lineHeight: 1.55,
+              color: '#4b5563',
+              maxWidth: '430px',
+              margin: '0 0 2rem 0',
+              fontWeight: 400,
             }}
           >
-            A unified, transparent operations and facility management platform for modern university
-            campuses. Bridging institutional authority with consumer-grade clarity.
+            A simple and transparent way to report and track campus issues — because your voice
+            matters.
           </p>
 
+          {/* Primary CTA */}
+          <Link
+            href="/login"
+            style={{
+              backgroundColor: '#000000',
+              color: '#ffffff',
+              borderRadius: '9999px',
+              padding: '0.9375rem 2rem',
+              fontSize: '1rem',
+              fontWeight: 600,
+              textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.625rem',
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.14)',
+              transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+              marginBottom: '2.5rem',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'translateY(-2px)';
+              e.currentTarget.style.boxShadow = '0 6px 20px rgba(0, 0, 0, 0.2)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'translateY(0)';
+              e.currentTarget.style.boxShadow = '0 4px 14px rgba(0, 0, 0, 0.14)';
+            }}
+          >
+            <span>File a complaint</span>
+            <span style={{ fontSize: '1.125rem', lineHeight: 1 }}>&rarr;</span>
+          </Link>
+
+          {/* Three Benefit Items */}
           <div
             style={{
               display: 'flex',
-              gap: '1rem',
-              marginTop: '1rem',
-              flexWrap: 'wrap',
-              justifyContent: 'center',
+              flexDirection: 'column',
+              gap: '0.8125rem',
             }}
           >
-            <Link href="/showcase" style={{ textDecoration: 'none' }}>
-              <Button variant="primary" size="lg">
-                Explore Design System
-              </Button>
-            </Link>
-            <Link href="/login" style={{ textDecoration: 'none' }}>
-              <Button variant="secondary" size="lg">
-                Sign In to Campus
-              </Button>
-            </Link>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.625rem',
+                fontSize: '0.9375rem',
+                fontWeight: 500,
+                color: '#1f2937',
+              }}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#000000"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span>Anonymous reporting</span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.625rem',
+                fontSize: '0.9375rem',
+                fontWeight: 500,
+                color: '#1f2937',
+              }}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#000000"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span>Track complaint status</span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.625rem',
+                fontSize: '0.9375rem',
+                fontWeight: 500,
+                color: '#1f2937',
+              }}
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#000000"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span>Faster resolutions</span>
+            </div>
           </div>
         </section>
 
-        {/* Value Pillars (3-Column Layout from docs/ui-ux-design.md) */}
+        {/* Right Side: Hero Visual with Organic Cascading Composition */}
         <section
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: '1.5rem',
+            position: 'relative',
+            width: '100%',
+            maxWidth: '672px',
+            height: '780px',
+            marginTop: '-60px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginLeft: 'auto',
           }}
+          className="landing-visual-wrapper"
         >
-          <GlassSurface
-            level="panel"
-            style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
-          >
-            <div style={{ fontSize: '1.75rem' }}>⚡</div>
-            <h3 className="text-subheading" style={{ color: 'var(--text-primary)' }}>
-              Instant Routing
-            </h3>
-            <p className="text-body-secondary" style={{ color: 'var(--text-secondary)' }}>
-              Server-side intelligence maps reports directly to responsible campus facilities,
-              maintenance, and IT departments without student guesswork.
-            </p>
-          </GlassSurface>
-
-          <GlassSurface
-            level="panel"
-            style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
-          >
-            <div style={{ fontSize: '1.75rem' }}>👁️</div>
-            <h3 className="text-subheading" style={{ color: 'var(--text-primary)' }}>
-              Transparent Lifecycle
-            </h3>
-            <p className="text-body-secondary" style={{ color: 'var(--text-secondary)' }}>
-              Step-by-step progress tracking with real-time staff public notes, media verification,
-              and unambiguous audit timelines.
-            </p>
-          </GlassSurface>
-
-          <GlassSurface
-            level="panel"
-            style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}
-          >
-            <div style={{ fontSize: '1.75rem' }}>★</div>
-            <h3 className="text-subheading" style={{ color: 'var(--text-primary)' }}>
-              Student-First Closure
-            </h3>
-            <p className="text-body-secondary" style={{ color: 'var(--text-secondary)' }}>
-              Resolutions require student confirmation before final closure, preventing unresolved
-              tickets from being prematurely closed.
-            </p>
-          </GlassSurface>
-        </section>
-
-        {/* System Foundation & Quick Access */}
-        <Card padding="lg" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          {/* Unified Visual Group that stays perfectly locked across all zoom levels and viewports */}
           <div
+            className="landing-visual-group"
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '1rem',
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              width: '100%',
+              maxWidth: '672px',
+              height: '100%',
+              pointerEvents: 'none',
             }}
           >
-            <div>
-              <h3 className="text-section-heading" style={{ color: 'var(--text-primary)' }}>
-                System Architecture Foundation
-              </h3>
-              <p className="text-body-secondary" style={{ color: 'var(--text-secondary)' }}>
-                PostgreSQL + Kysely RBAC, Identity Federation, Object Storage, and Next.js App
-                Shell.
-              </p>
+            {/* Green Spark Accent Lines above the Wi-Fi card */}
+            <div
+              style={{
+                position: 'absolute',
+                top: '127px',
+                right: '392px',
+                zIndex: 22,
+                pointerEvents: 'none',
+              }}
+            >
+              <svg
+                width="40"
+                height="40"
+                viewBox="0 0 32 32"
+                fill="none"
+                stroke="#10b981"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              >
+                <line x1="8" y1="20" x2="3" y2="22" />
+                <line x1="14" y1="12" x2="11" y2="5" />
+                <line x1="22" y1="10" x2="27" y2="5" />
+              </svg>
             </div>
-            <div style={{ display: 'flex', gap: '0.75rem' }}>
-              <Link href="/register" style={{ textDecoration: 'none' }}>
-                <Button variant="outline" size="sm">
-                  Student Register
-                </Button>
-              </Link>
-              <Link href="/dashboard" style={{ textDecoration: 'none' }}>
-                <Button variant="outline" size="sm">
-                  Dashboard
-                </Button>
-              </Link>
+
+            {/* 1. Main Focal Asset: Hand holding Broken Wi-Fi Complaint Card */}
+            <div
+              style={{
+                position: 'absolute',
+                top: '-79px',
+                right: '-60px',
+                width: '577px',
+                maxWidth: 'none',
+                zIndex: 20,
+                pointerEvents: 'none',
+                filter:
+                  'drop-shadow(0 16px 28px rgba(15, 23, 42, 0.10)) drop-shadow(0 4px 8px rgba(15, 23, 42, 0.04))',
+              }}
+              className="landing-hand-wifi-element"
+            >
+              <Image
+                src="/landing/hand-wifi.png"
+                alt="Hand holding Broken Wi-Fi complaint notification"
+                width={1024}
+                height={643}
+                priority
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  display: 'block',
+                }}
+              />
+            </div>
+
+            {/* 2. Street Light Complaint Card (Shifted below-left of Wi-Fi card with even 19px gap) */}
+            <div
+              style={{
+                position: 'absolute',
+                top: '248px',
+                right: '92px',
+                width: '370px',
+                maxWidth: '75vw',
+                zIndex: 16,
+                opacity: 0.95,
+                transform: 'rotate(-2deg)',
+                pointerEvents: 'none',
+                filter:
+                  'drop-shadow(0 16px 30px rgba(15, 23, 42, 0.12)) drop-shadow(0 4px 10px rgba(15, 23, 42, 0.06))',
+              }}
+              className="landing-card-streetlight"
+            >
+              <Image
+                src="/landing/streetlight.png"
+                alt="Street light not working complaint card"
+                width={1024}
+                height={426}
+                priority
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  display: 'block',
+                }}
+              />
+            </div>
+
+            {/* 3. Overflowing Dustbin Complaint Card (Shifted right relative to Streetlight with even 19px gap) */}
+            <div
+              style={{
+                position: 'absolute',
+                top: '364px',
+                right: '78px',
+                width: '344px',
+                maxWidth: '75vw',
+                zIndex: 12,
+                opacity: 0.90,
+                transform: 'rotate(2deg)',
+                pointerEvents: 'none',
+                filter:
+                  'drop-shadow(0 16px 30px rgba(15, 23, 42, 0.12)) drop-shadow(0 4px 10px rgba(15, 23, 42, 0.06))',
+              }}
+              className="landing-card-dustbin"
+            >
+              <Image
+                src="/landing/dustbin.png"
+                alt="Overflowing dustbin complaint card"
+                width={1024}
+                height={425}
+                priority
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  display: 'block',
+                }}
+              />
+            </div>
+
+            {/* 4. Water Shortage Complaint Card (Shifted left relative to Dustbin with even 19px gap) */}
+            <div
+              style={{
+                position: 'absolute',
+                top: '476px',
+                right: '103px',
+                width: '332px',
+                maxWidth: '75vw',
+                zIndex: 8,
+                opacity: 0.82,
+                transform: 'rotate(-1deg)',
+                pointerEvents: 'none',
+                filter:
+                  'drop-shadow(0 16px 30px rgba(15, 23, 42, 0.11)) drop-shadow(0 4px 10px rgba(15, 23, 42, 0.05))',
+              }}
+              className="landing-card-water"
+            >
+              <Image
+                src="/landing/water.png"
+                alt="Water shortage in hostel complaint card"
+                width={1024}
+                height={384}
+                priority
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  display: 'block',
+                }}
+              />
+            </div>
+
+            {/* 5. Bus Timing Issues Complaint Card (Shifted right relative to Water with even 19px gap) */}
+            <div
+              style={{
+                position: 'absolute',
+                top: '571px',
+                right: '55px',
+                width: '332px',
+                maxWidth: '72vw',
+                zIndex: 4,
+                opacity: 0.65,
+                transform: 'rotate(2deg)',
+                pointerEvents: 'none',
+                filter:
+                  'drop-shadow(0 16px 30px rgba(15, 23, 42, 0.09)) drop-shadow(0 4px 10px rgba(15, 23, 42, 0.04))',
+              }}
+              className="landing-card-bus"
+            >
+              <Image
+                src="/landing/bus.png"
+                alt="Bus timing issues complaint card"
+                width={1024}
+                height={384}
+                priority
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  display: 'block',
+                }}
+              />
             </div>
           </div>
-        </Card>
+        </section>
+      </main>
 
-        {/* Minimal Footer */}
-        <footer
+      {/* Features Section */}
+      <section
+        id="features"
+        style={{
+          position: 'relative',
+          zIndex: 10,
+          width: '100%',
+          maxWidth: '1280px',
+          margin: '0 auto',
+          padding: '5rem 2.5rem',
+          borderTop: '1px solid #f1f5f9',
+        }}
+      >
+        <div style={{ maxWidth: '640px', marginBottom: '3.5rem' }}>
+          <span
+            style={{
+              fontSize: '0.8125rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              color: '#10b981',
+              display: 'block',
+              marginBottom: '0.75rem',
+            }}
+          >
+            Features
+          </span>
+          <h2
+            style={{
+              fontSize: 'clamp(2rem, 3.5vw, 2.75rem)',
+              fontWeight: 800,
+              letterSpacing: '-0.03em',
+              color: '#000000',
+              lineHeight: 1.15,
+              margin: '0 0 1rem 0',
+            }}
+          >
+            Designed for swift, transparent resolution.
+          </h2>
+          <p
+            style={{
+              fontSize: '1.0625rem',
+              lineHeight: 1.6,
+              color: '#4b5563',
+              margin: 0,
+            }}
+          >
+            Everything you need to voice concerns and verify that campus management takes real action.
+          </p>
+        </div>
+
+        <div
           style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '2rem 0',
-            borderTop: '1px solid var(--border-subtle)',
-            color: 'var(--text-muted)',
-            fontSize: '0.8125rem',
-            flexWrap: 'wrap',
-            gap: '1rem',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: '2rem',
           }}
         >
-          <span>© {new Date().getFullYear()} OnCampus Platform. All rights reserved.</span>
-          <div style={{ display: 'flex', gap: '1.5rem' }}>
-            <Link href="/showcase" style={{ color: 'inherit', textDecoration: 'none' }}>
-              Design System
-            </Link>
-            <Link href="/login" style={{ color: 'inherit', textDecoration: 'none' }}>
-              Sign In
-            </Link>
+          <div
+            style={{
+              backgroundColor: '#fafafa',
+              borderRadius: '1.25rem',
+              padding: '2rem',
+              border: '1px solid #f3f4f6',
+            }}
+          >
+            <div
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '10px',
+                backgroundColor: '#000000',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: '1.25rem',
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+            </div>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#000000', margin: '0 0 0.5rem 0' }}>
+              Anonymous Reporting
+            </h3>
+            <p style={{ fontSize: '0.9375rem', lineHeight: 1.6, color: '#6b7280', margin: 0 }}>
+              File grievances safely and confidentially without fear of bias, retaliation, or identity exposure.
+            </p>
           </div>
-        </footer>
-      </div>
-    </AppShell>
+
+          <div
+            style={{
+              backgroundColor: '#fafafa',
+              borderRadius: '1.25rem',
+              padding: '2rem',
+              border: '1px solid #f3f4f6',
+            }}
+          >
+            <div
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '10px',
+                backgroundColor: '#000000',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: '1.25rem',
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="12" cy="12" r="10" />
+                <polyline points="12 6 12 12 16 14" />
+              </svg>
+            </div>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#000000', margin: '0 0 0.5rem 0' }}>
+              Real-Time Tracking
+            </h3>
+            <p style={{ fontSize: '0.9375rem', lineHeight: 1.6, color: '#6b7280', margin: 0 }}>
+              Track ticket stages from intake to in-progress to resolved with timestamped, verified updates.
+            </p>
+          </div>
+
+          <div
+            style={{
+              backgroundColor: '#fafafa',
+              borderRadius: '1.25rem',
+              padding: '2rem',
+              border: '1px solid #f3f4f6',
+            }}
+          >
+            <div
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '10px',
+                backgroundColor: '#000000',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: '1.25rem',
+              }}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+              </svg>
+            </div>
+            <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#000000', margin: '0 0 0.5rem 0' }}>
+              Direct Authority Routing
+            </h3>
+            <p style={{ fontSize: '0.9375rem', lineHeight: 1.6, color: '#6b7280', margin: 0 }}>
+              Complaints route straight to the designated facility teams and hostel wardens for accountable action.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* How it Works Section */}
+      <section
+        id="how-it-works"
+        style={{
+          position: 'relative',
+          zIndex: 10,
+          width: '100%',
+          maxWidth: '1280px',
+          margin: '0 auto',
+          padding: '5rem 2.5rem',
+          borderTop: '1px solid #f1f5f9',
+        }}
+      >
+        <div style={{ maxWidth: '640px', marginBottom: '3.5rem' }}>
+          <span
+            style={{
+              fontSize: '0.8125rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              color: '#10b981',
+              display: 'block',
+              marginBottom: '0.75rem',
+            }}
+          >
+            How it works
+          </span>
+          <h2
+            style={{
+              fontSize: 'clamp(2rem, 3.5vw, 2.75rem)',
+              fontWeight: 800,
+              letterSpacing: '-0.03em',
+              color: '#000000',
+              lineHeight: 1.15,
+              margin: '0 0 1rem 0',
+            }}
+          >
+            Three steps from complaint to fix.
+          </h2>
+          <p
+            style={{
+              fontSize: '1.0625rem',
+              lineHeight: 1.6,
+              color: '#4b5563',
+              margin: 0,
+            }}
+          >
+            No paperwork or lost emails. A direct digital pipeline for campus accountability.
+          </p>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gap: '2rem',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <span
+              style={{
+                fontSize: '2.5rem',
+                fontWeight: 800,
+                color: '#e5e7eb',
+                lineHeight: 1,
+              }}
+            >
+              01
+            </span>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#000000', margin: 0 }}>
+              Snap & Describe
+            </h3>
+            <p style={{ fontSize: '0.9375rem', lineHeight: 1.6, color: '#6b7280', margin: 0 }}>
+              Select the category, add a description or photo, and submit in seconds from any device.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <span
+              style={{
+                fontSize: '2.5rem',
+                fontWeight: 800,
+                color: '#e5e7eb',
+                lineHeight: 1,
+              }}
+            >
+              02
+            </span>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#000000', margin: 0 }}>
+              Automated Routing
+            </h3>
+            <p style={{ fontSize: '0.9375rem', lineHeight: 1.6, color: '#6b7280', margin: 0 }}>
+              The system assigns your complaint directly to the responsible campus department or authority.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <span
+              style={{
+                fontSize: '2.5rem',
+                fontWeight: 800,
+                color: '#e5e7eb',
+                lineHeight: 1,
+              }}
+            >
+              03
+            </span>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#000000', margin: 0 }}>
+              Track to Resolution
+            </h3>
+            <p style={{ fontSize: '0.9375rem', lineHeight: 1.6, color: '#6b7280', margin: 0 }}>
+              Get notified when maintenance reviews, acts upon, and marks your issue resolved.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* About Section */}
+      <section
+        id="about"
+        style={{
+          position: 'relative',
+          zIndex: 10,
+          width: '100%',
+          maxWidth: '1280px',
+          margin: '0 auto',
+          padding: '5rem 2.5rem',
+          borderTop: '1px solid #f1f5f9',
+        }}
+      >
+        <div style={{ maxWidth: '720px' }}>
+          <span
+            style={{
+              fontSize: '0.8125rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.08em',
+              color: '#10b981',
+              display: 'block',
+              marginBottom: '0.75rem',
+            }}
+          >
+            About OnCampus
+          </span>
+          <h2
+            style={{
+              fontSize: 'clamp(2rem, 3.5vw, 2.75rem)',
+              fontWeight: 800,
+              letterSpacing: '-0.03em',
+              color: '#000000',
+              lineHeight: 1.2,
+              margin: '0 0 1.5rem 0',
+            }}
+          >
+            Built for students, powered by transparency.
+          </h2>
+          <p
+            style={{
+              fontSize: '1.125rem',
+              lineHeight: 1.7,
+              color: '#4b5563',
+              marginBottom: '1.5rem',
+            }}
+          >
+            OnCampus bridges the communication gap between university residents and facility administrators. We believe that a clean, safe, and fully functioning campus is essential for every student's learning experience.
+          </p>
+          <p
+            style={{
+              fontSize: '1rem',
+              lineHeight: 1.7,
+              color: '#6b7280',
+              margin: 0,
+            }}
+          >
+            By making grievance reporting transparent and trackable, we empower students to voice issues effortlessly while providing staff with clear, actionable accountability.
+          </p>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer
+        style={{
+          position: 'relative',
+          zIndex: 10,
+          width: '100%',
+          maxWidth: '1280px',
+          margin: '0 auto',
+          padding: '2.5rem 2.5rem 3.5rem 2.5rem',
+          borderTop: '1px solid #e5e7eb',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1.5rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: '2px' }}>
+          <span style={{ fontSize: '1.125rem', fontWeight: 800, color: '#000000', letterSpacing: '-0.03em' }}>
+            OnCampus
+          </span>
+          <span
+            style={{
+              display: 'inline-block',
+              width: '6px',
+              height: '6px',
+              borderRadius: '50%',
+              backgroundColor: '#10b981',
+            }}
+          />
+          <span style={{ fontSize: '0.875rem', color: '#9ca3af', marginLeft: '0.75rem' }}>
+            &copy; {new Date().getFullYear()} OnCampus. All rights reserved.
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+          <a
+            href="mailto:support.oncampus@gmail.com"
+            style={{
+              fontSize: '0.875rem',
+              color: '#6b7280',
+              textDecoration: 'none',
+              transition: 'color 0.15s ease',
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.color = '#000000')}
+            onMouseLeave={(e) => (e.currentTarget.style.color = '#6b7280')}
+          >
+            support.oncampus@gmail.com
+          </a>
+        </div>
+      </footer>
+
+      {/* Responsive Breakpoint CSS */}
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+        html {
+          scroll-behavior: smooth;
+        }
+        @media (min-width: 1280px) {
+          .landing-visual-group {
+            right: calc((100vw - 1280px) / -2) !important;
+          }
+        }
+        @media (max-width: 900px) {
+          .landing-desktop-nav {
+            display: none !important;
+          }
+          .landing-hero-grid {
+            grid-template-columns: 1fr !important;
+            padding-top: 1rem !important;
+            gap: 2.5rem !important;
+          }
+          .landing-visual-wrapper {
+            height: 520px !important;
+            margin-top: 0 !important;
+            margin: 0 auto !important;
+            max-width: 440px !important;
+          }
+          .landing-hand-wifi-element {
+            top: -40px !important;
+            right: -30px !important;
+            width: 390px !important;
+          }
+          .landing-card-streetlight {
+            top: 175px !important;
+            right: 55px !important;
+            width: 260px !important;
+          }
+          .landing-card-dustbin {
+            top: 240px !important;
+            right: 45px !important;
+            width: 240px !important;
+          }
+          .landing-card-water {
+            top: 305px !important;
+            right: 60px !important;
+            width: 230px !important;
+          }
+          .landing-card-bus {
+            top: 370px !important;
+            right: 35px !important;
+            width: 230px !important;
+          }
+        }
+        @media (max-width: 480px) {
+          .landing-hero-grid {
+            padding: 1rem 1.25rem 3rem 1.25rem !important;
+          }
+          .landing-visual-wrapper {
+            height: 460px !important;
+            max-width: 340px !important;
+          }
+          .landing-hand-wifi-element {
+            top: -30px !important;
+            right: -20px !important;
+            width: 320px !important;
+          }
+          .landing-card-streetlight {
+            top: 145px !important;
+            right: 40px !important;
+            width: 220px !important;
+          }
+          .landing-card-dustbin {
+            top: 205px !important;
+            right: 30px !important;
+            width: 205px !important;
+          }
+          .landing-card-water {
+            top: 260px !important;
+            right: 45px !important;
+            width: 195px !important;
+          }
+          .landing-card-bus {
+            top: 315px !important;
+            right: 25px !important;
+            width: 195px !important;
+          }
+        }
+      `,
+        }}
+      />
+    </div>
   );
 }

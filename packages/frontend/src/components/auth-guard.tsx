@@ -4,6 +4,8 @@ import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { UserRole } from '@oncampus/shared';
 import { useAuth } from '../context/auth-context';
+import { LoadingState } from './ui/loading-state';
+import { ErrorState } from './ui/error-state';
 
 interface AuthGuardProps {
   children: React.ReactNode;
@@ -22,8 +24,15 @@ export function AuthGuard({ children, allowedRoles }: AuthGuardProps) {
 
   if (isLoading) {
     return (
-      <div style={{ padding: '2rem', textAlign: 'center', fontFamily: 'sans-serif' }}>
-        <p>Loading session...</p>
+      <div
+        style={{
+          minHeight: '60vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <LoadingState message="Verifying session..." />
       </div>
     );
   }
@@ -34,11 +43,13 @@ export function AuthGuard({ children, allowedRoles }: AuthGuardProps) {
 
   if (allowedRoles && !allowedRoles.includes(user.role)) {
     return (
-      <div
-        style={{ padding: '2rem', textAlign: 'center', fontFamily: 'sans-serif', color: '#c00' }}
-      >
-        <h2>Access Denied</h2>
-        <p>Your account ({user.role}) does not have permission to view this page.</p>
+      <div style={{ padding: '3rem 1.5rem', maxWidth: '600px', margin: '0 auto' }}>
+        <ErrorState
+          title="Access Denied"
+          message={`Your authenticated account (${user.role}) does not have permission to view this section.`}
+          retryLabel="Return to Dashboard"
+          onRetry={() => router.push('/dashboard')}
+        />
       </div>
     );
   }

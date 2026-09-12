@@ -3,6 +3,7 @@
 import React from 'react';
 import { cn } from '../../lib/utils';
 import { Button } from './button';
+import { ClipboardListIcon } from './icons';
 
 export interface EmptyStateProps extends React.HTMLAttributes<HTMLDivElement> {
   icon?: React.ReactNode;
@@ -22,6 +23,8 @@ export function EmptyState({
   style,
   ...props
 }: EmptyStateProps) {
+  const iconNode = icon || <ClipboardListIcon size={36} color="var(--text-muted)" />;
+
   return (
     <div
       className={cn('oncampus-empty-state', className)}
@@ -40,18 +43,17 @@ export function EmptyState({
       }}
       {...props}
     >
-      {icon && (
-        <div
-          aria-hidden="true"
-          style={{
-            fontSize: '2.5rem',
-            marginBottom: '0.25rem',
-            color: 'var(--text-muted)',
-          }}
-        >
-          {icon}
-        </div>
-      )}
+      <div
+        aria-hidden="true"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: '0.25rem',
+        }}
+      >
+        {iconNode}
+      </div>
       <h3 style={{ fontSize: '1.125rem', fontWeight: 600, color: 'var(--text-primary)' }}>
         {title}
       </h3>

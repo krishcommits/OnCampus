@@ -22,113 +22,110 @@ export type StatusVariant =
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   variant?: StatusVariant;
   label?: string;
-  icon?: React.ReactNode;
   showIcon?: boolean;
 }
 
 const BADGE_CONFIG: Record<
   StatusVariant,
-  { label: string; bg: string; text: string; defaultIcon: string }
+  { label: string; bg: string; text: string; dotColor: string }
 > = {
   SUBMITTED: {
-    label: 'Submitted',
-    bg: '#F1F5F9',
-    text: '#334155',
-    defaultIcon: '🕒',
+    label: 'Open',
+    bg: 'rgba(29, 104, 230, 0.08)',
+    text: '#1d68e6',
+    dotColor: '#1d68e6',
   },
   ACKNOWLEDGED: {
     label: 'Acknowledged',
-    bg: '#E0F2FE',
-    text: '#0369A1',
-    defaultIcon: '👁️',
+    bg: 'rgba(29, 104, 230, 0.08)',
+    text: '#1d68e6',
+    dotColor: '#1d68e6',
   },
   ASSIGNED: {
     label: 'Assigned',
-    bg: '#E0E7FF',
-    text: '#3730A3',
-    defaultIcon: '👤',
+    bg: 'rgba(109, 40, 217, 0.08)',
+    text: '#6d28d9',
+    dotColor: '#6d28d9',
   },
   IN_PROGRESS: {
     label: 'In Progress',
-    bg: '#FEF3C7',
-    text: '#92400E',
-    defaultIcon: '⚡',
+    bg: '#fff7ed',
+    text: '#c2410c',
+    dotColor: '#f97316',
   },
   RESOLVED: {
     label: 'Resolved',
-    bg: '#DCFCE7',
-    text: '#166534',
-    defaultIcon: '✓',
+    bg: '#f0fdf4',
+    text: '#15803d',
+    dotColor: '#22c55e',
   },
   STUDENT_CONFIRMED: {
-    label: 'Student Confirmed',
-    bg: '#CCFBF1',
-    text: '#115E59',
-    defaultIcon: '★',
+    label: 'Confirmed',
+    bg: '#f0fdf4',
+    text: '#15803d',
+    dotColor: '#22c55e',
   },
   CLOSED: {
     label: 'Closed',
-    bg: '#F3F4F6',
-    text: '#374151',
-    defaultIcon: '🔒',
+    bg: '#f3f4f6',
+    text: '#4b5563',
+    dotColor: '#9ca3af',
   },
   CLOSED_STUDENT: {
     label: 'Closed (Confirmed)',
-    bg: '#F3F4F6',
-    text: '#374151',
-    defaultIcon: '🔒',
+    bg: '#f3f4f6',
+    text: '#4b5563',
+    dotColor: '#9ca3af',
   },
   CLOSED_AUTO: {
-    label: 'Closed (Auto-Timeout)',
-    bg: '#F3E8FF',
-    text: '#6B21A8',
-    defaultIcon: '⏱️',
+    label: 'Closed (Auto)',
+    bg: '#f3f4f6',
+    text: '#4b5563',
+    dotColor: '#9ca3af',
   },
   LOW: {
-    label: 'Low Priority',
-    bg: '#F1F5F9',
-    text: '#475569',
-    defaultIcon: '↓',
+    label: 'Low',
+    bg: '#f3f4f6',
+    text: '#4b5563',
+    dotColor: '#9ca3af',
   },
   MEDIUM: {
-    label: 'Medium Priority',
-    bg: '#EFF6FF',
-    text: '#1E40AF',
-    defaultIcon: '•',
+    label: 'Medium',
+    bg: '#fffbeb',
+    text: '#b45309',
+    dotColor: '#f59e0b',
   },
   HIGH: {
-    label: 'High Priority',
-    bg: '#FEF3C7',
-    text: '#92400E',
-    defaultIcon: '▲',
+    label: 'High',
+    bg: '#fef2f2',
+    text: '#b91c1c',
+    dotColor: '#ef4444',
   },
   CRITICAL: {
-    label: 'Critical Priority',
-    bg: '#FEE2E2',
-    text: '#991B1B',
-    defaultIcon: '🔥',
+    label: 'Critical',
+    bg: '#fef2f2',
+    text: '#b91c1c',
+    dotColor: '#ef4444',
   },
   DEFAULT: {
-    label: 'General',
-    bg: '#F1F5F9',
-    text: '#334155',
-    defaultIcon: '•',
+    label: 'Notice',
+    bg: '#f3f4f6',
+    text: '#4b5563',
+    dotColor: '#9ca3af',
   },
 };
 
 export function Badge({
   variant = 'DEFAULT',
   label,
-  icon,
-  showIcon = false,
+  showIcon = true,
   children,
   className,
   style,
   ...props
 }: BadgeProps) {
   const config = BADGE_CONFIG[variant] || BADGE_CONFIG.DEFAULT;
-  const displayLabel = label || children || config.label;
-  const displayIcon = icon !== undefined ? icon : showIcon ? config.defaultIcon : null;
+  const displayText = label || children || config.label;
 
   return (
     <span
@@ -136,26 +133,34 @@ export function Badge({
       style={{
         display: 'inline-flex',
         alignItems: 'center',
-        gap: '0.375rem',
-        padding: '0.25rem 0.625rem',
-        fontSize: '0.75rem',
-        fontWeight: 600,
-        lineHeight: 1,
+        gap: '6px',
+        padding: '3px 10px',
         borderRadius: 'var(--radius-full)',
         backgroundColor: config.bg,
         color: config.text,
-        userSelect: 'none',
+        fontSize: '0.75rem',
+        fontWeight: 600,
+        lineHeight: 1.2,
+        letterSpacing: '0.01em',
+        border: `1px solid ${config.bg}`,
         whiteSpace: 'nowrap',
         ...style,
       }}
       {...props}
     >
-      {displayIcon && (
-        <span aria-hidden="true" style={{ fontSize: '0.8125rem' }}>
-          {displayIcon}
-        </span>
+      {showIcon && (
+        <span
+          aria-hidden="true"
+          style={{
+            width: '6px',
+            height: '6px',
+            borderRadius: '50%',
+            backgroundColor: config.dotColor,
+            flexShrink: 0,
+          }}
+        />
       )}
-      <span>{displayLabel}</span>
+      <span>{displayText}</span>
     </span>
   );
 }

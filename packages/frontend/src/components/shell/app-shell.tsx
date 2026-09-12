@@ -1,19 +1,17 @@
 'use client';
 
 import React from 'react';
-import { DesktopHeader } from './desktop-header';
 import { DesktopSidebar } from './desktop-sidebar';
 import { MobileBottomNav } from './mobile-bottom-nav';
-import { cn } from '../../lib/utils';
+import { BrandLogo } from '../brand/brand-logo';
+import { BellIcon } from '../ui/icons';
+import { useAuth } from '../../context/auth-context';
+import Link from 'next/link';
 
 export interface AppShellProps {
   children: React.ReactNode;
   showSidebar?: boolean;
-  showHeader?: boolean;
   showMobileNav?: boolean;
-  userName?: string;
-  userEmail?: string;
-  userRole?: string;
   unreadAlertsCount?: number;
   className?: string;
 }
@@ -21,54 +19,99 @@ export interface AppShellProps {
 export function AppShell({
   children,
   showSidebar = true,
-  showHeader = true,
   showMobileNav = true,
-  userName,
-  userEmail,
-  userRole,
   unreadAlertsCount = 0,
-  className,
 }: AppShellProps) {
+  const { user } = useAuth();
+  const studentInitial = user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'K';
+
   return (
     <div
-      className={cn('oncampus-app-shell atmospheric-bg', className)}
       style={{
         minHeight: '100vh',
+        backgroundColor: 'var(--bg-surface-canvas)',
+        backgroundImage: 'var(--bg-atmospheric)',
         display: 'flex',
         flexDirection: 'column',
-        backgroundColor: 'var(--bg-surface-canvas)',
-        color: 'var(--text-primary)',
+        padding: '1.25rem',
       }}
     >
-      {/* Desktop & Tablet Top Navigation */}
-      {showHeader && (
-        <DesktopHeader
-          userName={userName}
-          userEmail={userEmail}
-          userRole={userRole}
-          unreadAlertsCount={unreadAlertsCount}
-        />
-      )}
+      {/* Mobile Top Header */}
+      <div
+        className="md:hidden"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0.5rem 0.25rem 1rem 0.25rem',
+        }}
+      >
+        <Link href="/dashboard" style={{ textDecoration: 'none' }}>
+          <BrandLogo size="sm" showText={true} showTagline={true} />
+        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <Link
+            href="/alerts"
+            aria-label="Notifications"
+            style={{ color: 'var(--text-secondary)' }}
+          >
+            <BellIcon size={20} />
+          </Link>
+          <Link
+            href="/profile"
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: '#172554',
+              color: '#ffffff',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: 700,
+              fontSize: '0.8125rem',
+              textDecoration: 'none',
+            }}
+          >
+            {studentInitial}
+          </Link>
+        </div>
+      </div>
 
-      {/* Main Layout Area */}
-      <div style={{ display: 'flex', flex: 1, position: 'relative' }}>
-        {/* Desktop Sidebar (Hidden on mobile via CSS) */}
+      {/* Main Container */}
+      <div
+        style={{
+          display: 'flex',
+          gap: '1.25rem',
+          maxWidth: '1440px',
+          width: '100%',
+          margin: '0 auto',
+          flex: 1,
+          alignItems: 'flex-start',
+        }}
+      >
+        {/* Desktop Sidebar (hidden on mobile) */}
         {showSidebar && (
-          <div className="oncampus-sidebar-wrapper">
+          <div className="hidden md:block">
             <DesktopSidebar />
           </div>
         )}
 
-        {/* Content Viewport */}
+        {/* Content Card Canvas */}
         <main
           id="main-content"
           tabIndex={-1}
+          className="surface-glass-card"
           style={{
             flex: 1,
             width: '100%',
-            maxWidth: '1440px',
-            margin: '0 auto',
-            padding: '2rem 1.5rem 6rem 1.5rem', // Bottom padding accounts for mobile nav
+            minHeight: 'calc(100vh - 2.5rem)',
+            padding: '1.75rem',
+            backgroundColor: 'var(--bg-surface-card)',
+            borderRadius: 'var(--radius-xl)',
+            border: '1px solid var(--border-subtle)',
+            boxShadow: 'var(--shadow-card)',
+            marginBottom: '4rem', // accounts for mobile bottom nav
             outline: 'none',
           }}
         >
@@ -76,9 +119,9 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Mobile Sticky Bottom Navigation Bar (Hidden on desktop via CSS) */}
+      {/* Mobile Sticky Bottom Nav */}
       {showMobileNav && (
-        <div className="oncampus-mobile-nav-wrapper">
+        <div className="md:hidden">
           <MobileBottomNav unreadAlertsCount={unreadAlertsCount} />
         </div>
       )}

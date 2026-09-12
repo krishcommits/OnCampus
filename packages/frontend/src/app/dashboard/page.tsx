@@ -1,199 +1,155 @@
 'use client';
 
-import React from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '../../context/auth-context';
 import { AuthGuard } from '../../components/auth-guard';
+import { AppShell } from '../../components/shell/app-shell';
+import {
+  StudentHeader,
+  ReportMetricsCards,
+  RecentReportsList,
+  ReportMetrics,
+} from '../../components/dashboard';
+import { reportApi } from '../../lib/report-client';
+import { ReportDetail } from '@oncampus/shared';
+import { ClockIcon } from '../../components/ui/icons';
 
 export default function DashboardPage() {
-  const { user, logout } = useAuth();
-  const router = useRouter();
+  const { user } = useAuth();
+  const [reports, setReports] = useState<ReportDetail[]>([]);
+  const [isLoadingReports, setIsLoadingReports] = useState(true);
+  const [reportError, setReportError] = useState<string | null>(null);
 
-  const handleLogout = async () => {
-    await logout();
-    router.push('/login');
-  };
+  const fetchReports = useCallback(async () => {
+    setIsLoadingReports(true);
+    setReportError(null);
+    try {
+      const res = await reportApi.listOwnReports({ limit: 20 });
+      setReports(res.data || []);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to load reports';
+      setReportError(msg);
+    } finally {
+      setIsLoadingReports(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchReports();
+  }, [fetchReports]);
+
+  const metrics: ReportMetrics = useMemo(() => {
+    const activeStatuses = [
+      'SUBMITTED',
+      'ACKNOWLEDGED',
+      'ASSIGNED',
+      'IN_PROGRESS',
+      'RESOLVED',
+      'STUDENT_CONFIRMED',
+    ];
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    let activeCount = 0;
+    let resolvedThisMonthCount = 0;
+    let awaitingConfirmationCount = 0;
+
+    reports.forEach((report) => {
+      if (activeStatuses.includes(report.currentStatus)) {
+        activeCount++;
+      }
+      if (report.currentStatus === 'RESOLVED') {
+        awaitingConfirmationCount++;
+      }
+      if (report.closedAt || report.resolvedAt) {
+        const resolvedDate = new Date(report.closedAt || report.resolvedAt || '');
+        if (!isNaN(resolvedDate.getTime())) {
+          if (
+            resolvedDate.getMonth() === currentMonth &&
+            resolvedDate.getFullYear() === currentYear
+          ) {
+            resolvedThisMonthCount++;
+          }
+        }
+      }
+    });
+
+    return {
+      activeCount,
+      resolvedThisMonthCount,
+      awaitingConfirmationCount,
+      totalCount: reports.length,
+    };
+  }, [reports]);
 
   return (
     <AuthGuard>
-      <main
-        style={{
-          maxWidth: '700px',
-          margin: '3rem auto',
-          padding: '2rem',
-          fontFamily: 'sans-serif',
-        }}
-      >
-        <header
+      <AppShell unreadAlertsCount={metrics.awaitingConfirmationCount}>
+        <div
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            borderBottom: '1px solid #e5e7eb',
-            paddingBottom: '1rem',
-            marginBottom: '2rem',
+            flexDirection: 'column',
+            gap: '1.75rem',
+            width: '100%',
           }}
         >
-          <div>
-            <h1 style={{ fontSize: '1.75rem', margin: 0 }}>OnCampus Session</h1>
-            <p style={{ color: '#666', margin: '0.25rem 0 0 0' }}>Authenticated Account Context</p>
-          </div>
-          <button
-            onClick={handleLogout}
-            style={{
-              backgroundColor: '#dc2626',
-              color: '#fff',
-              border: 'none',
-              padding: '0.5rem 1rem',
-              borderRadius: '6px',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            Sign Out
-          </button>
-        </header>
+          {/* Personalized Student Header */}
+          {user && <StudentHeader user={user} />}
 
-        {user && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          {/* Metrics Overview Cards */}
+          <section aria-label="Report Metrics Overview">
+            <ReportMetricsCards metrics={metrics} isLoading={isLoadingReports} />
+          </section>
+
+          {/* Student Confirmation Alert Banner if any reports are awaiting confirmation */}
+          {metrics.awaitingConfirmationCount > 0 && !isLoadingReports && (
             <div
               style={{
-                backgroundColor: '#f8fafc',
-                border: '1px solid #e2e8f0',
-                borderRadius: '8px',
-                padding: '1.5rem',
+                backgroundColor: '#fffbeb',
+                border: '1px solid #fde68a',
+                borderRadius: 'var(--radius-md)',
+                padding: '1rem 1.25rem',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '1rem',
               }}
             >
-              <h2 style={{ fontSize: '1.25rem', marginTop: 0 }}>Identity Details</h2>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 2fr',
-                  gap: '0.75rem',
-                  fontSize: '0.95rem',
-                }}
-              >
-                <span style={{ fontWeight: 600, color: '#475569' }}>User ID:</span>
-                <code>{user.id}</code>
-
-                <span style={{ fontWeight: 600, color: '#475569' }}>Full Name:</span>
-                <span>{user.fullName}</span>
-
-                <span style={{ fontWeight: 600, color: '#475569' }}>Email:</span>
-                <span>{user.email}</span>
-
-                <span style={{ fontWeight: 600, color: '#475569' }}>Role:</span>
-                <span
-                  style={{
-                    display: 'inline-block',
-                    backgroundColor:
-                      user.role === 'ADMIN'
-                        ? '#fef08a'
-                        : user.role === 'STAFF'
-                          ? '#bfdbfe'
-                          : '#bbf7d0',
-                    color: '#1e293b',
-                    padding: '0.2rem 0.6rem',
-                    borderRadius: '4px',
-                    fontWeight: 600,
-                    width: 'fit-content',
-                  }}
-                >
-                  {user.role}
-                </span>
-
-                <span style={{ fontWeight: 600, color: '#475569' }}>Account Status:</span>
-                <span>{user.isActive ? '🟢 Active' : '🔴 Inactive'}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <ClockIcon size={22} color="#b45309" />
+                <div>
+                  <h4
+                    style={{ margin: 0, color: '#92400e', fontSize: '0.9375rem', fontWeight: 700 }}
+                  >
+                    Action Required: {metrics.awaitingConfirmationCount} Resolved Report(s) Awaiting
+                    Your Verification
+                  </h4>
+                  <p
+                    style={{
+                      margin: '0.125rem 0 0 0',
+                      color: '#b45309',
+                      fontSize: '0.8125rem',
+                    }}
+                  >
+                    Campus staff have resolved an issue you reported. Please review and confirm the
+                    resolution or reject if unresolved.
+                  </p>
+                </div>
               </div>
             </div>
+          )}
 
-            {user.studentProfile && (
-              <div
-                style={{
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '1.5rem',
-                }}
-              >
-                <h2 style={{ fontSize: '1.25rem', marginTop: 0 }}>Student Profile</h2>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 2fr',
-                    gap: '0.75rem',
-                    fontSize: '0.95rem',
-                  }}
-                >
-                  <span style={{ fontWeight: 600, color: '#475569' }}>Student ID:</span>
-                  <span>{user.studentProfile.studentIdNumber}</span>
-
-                  <span style={{ fontWeight: 600, color: '#475569' }}>Department:</span>
-                  <span>{user.studentProfile.academicDepartment || 'Not specified'}</span>
-
-                  <span style={{ fontWeight: 600, color: '#475569' }}>Enrollment Year:</span>
-                  <span>{user.studentProfile.enrollmentYear || 'N/A'}</span>
-                </div>
-              </div>
-            )}
-
-            {user.staffProfile && (
-              <div
-                style={{
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '1.5rem',
-                }}
-              >
-                <h2 style={{ fontSize: '1.25rem', marginTop: 0 }}>Staff Profile</h2>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 2fr',
-                    gap: '0.75rem',
-                    fontSize: '0.95rem',
-                  }}
-                >
-                  <span style={{ fontWeight: 600, color: '#475569' }}>Employee ID:</span>
-                  <span>{user.staffProfile.employeeIdNumber}</span>
-
-                  <span style={{ fontWeight: 600, color: '#475569' }}>Title:</span>
-                  <span>{user.staffProfile.title || 'Staff Member'}</span>
-
-                  <span style={{ fontWeight: 600, color: '#475569' }}>Office Location:</span>
-                  <span>{user.staffProfile.officeLocation || 'N/A'}</span>
-                </div>
-              </div>
-            )}
-
-            {user.departmentScopes.length > 0 && (
-              <div
-                style={{
-                  backgroundColor: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '8px',
-                  padding: '1.5rem',
-                }}
-              >
-                <h2 style={{ fontSize: '1.25rem', marginTop: 0 }}>Department Scopes</h2>
-                <ul style={{ margin: 0, paddingLeft: '1.25rem' }}>
-                  {user.departmentScopes.map((scope) => (
-                    <li key={scope.departmentId} style={{ marginBottom: '0.5rem' }}>
-                      <strong>{scope.departmentName}</strong> ({scope.departmentCode})
-                      <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
-                        Can Assign: {scope.canAssignReports ? 'Yes' : 'No'} | View Analytics:{' '}
-                        {scope.canViewDepartmentAnalytics ? 'Yes' : 'No'} | Manage Staff:{' '}
-                        {scope.canManageDepartmentStaff ? 'Yes' : 'No'}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        )}
-      </main>
+          {/* Recent Reports List + Right Message Banner */}
+          <RecentReportsList
+            reports={reports.slice(0, 5)}
+            isLoading={isLoadingReports}
+            error={reportError}
+            onRetry={fetchReports}
+          />
+        </div>
+      </AppShell>
     </AuthGuard>
   );
 }

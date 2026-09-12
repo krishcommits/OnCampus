@@ -9,17 +9,23 @@ export type LogoSize = 'sm' | 'md' | 'lg' | 'xl';
 interface BrandLogoProps {
   size?: LogoSize;
   showText?: boolean;
+  showTagline?: boolean;
   className?: string;
 }
 
-const SIZE_MAP: Record<LogoSize, { px: number; textClass: string }> = {
-  sm: { px: 24, textClass: 'text-subheading' },
-  md: { px: 32, textClass: 'text-section-heading' },
-  lg: { px: 44, textClass: 'text-page-title' },
-  xl: { px: 64, textClass: 'text-display-hero' },
+const SIZE_MAP: Record<LogoSize, { px: number; titleSize: string; taglineSize: string }> = {
+  sm: { px: 28, titleSize: '0.9375rem', taglineSize: '0.625rem' },
+  md: { px: 36, titleSize: '1.125rem', taglineSize: '0.6875rem' },
+  lg: { px: 44, titleSize: '1.375rem', taglineSize: '0.75rem' },
+  xl: { px: 56, titleSize: '1.75rem', taglineSize: '0.875rem' },
 };
 
-export function BrandLogo({ size = 'md', showText = true, className }: BrandLogoProps) {
+export function BrandLogo({
+  size = 'md',
+  showText = true,
+  showTagline = true,
+  className,
+}: BrandLogoProps) {
   const config = SIZE_MAP[size];
 
   return (
@@ -29,7 +35,7 @@ export function BrandLogo({ size = 'md', showText = true, className }: BrandLogo
     >
       <Image
         src="/brand/oncampus-logo.png"
-        alt="OnCampus"
+        alt="OnCampus Logo"
         width={config.px}
         height={config.px}
         priority
@@ -37,20 +43,33 @@ export function BrandLogo({ size = 'md', showText = true, className }: BrandLogo
           width: `${config.px}px`,
           height: `${config.px}px`,
           objectFit: 'contain',
-          borderRadius: size === 'xl' ? '12px' : '6px',
         }}
       />
       {showText && (
-        <span
-          className={cn(config.textClass)}
-          style={{
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-            color: 'var(--text-primary)',
-          }}
-        >
-          OnCampus
-        </span>
+        <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
+          <span
+            style={{
+              fontSize: config.titleSize,
+              fontWeight: 800,
+              letterSpacing: '-0.02em',
+              color: 'var(--text-primary)',
+            }}
+          >
+            OnCampus
+          </span>
+          {showTagline && (
+            <span
+              style={{
+                fontSize: config.taglineSize,
+                color: 'var(--text-muted)',
+                fontWeight: 500,
+                marginTop: '1px',
+              }}
+            >
+              A Safer, Smarter Campus
+            </span>
+          )}
+        </div>
       )}
     </div>
   );

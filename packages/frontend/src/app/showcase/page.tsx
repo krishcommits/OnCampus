@@ -25,6 +25,14 @@ import {
   EmptyState,
   ErrorState,
 } from '../../components/ui';
+import {
+  AlertCircleIcon,
+  FileTextIcon,
+  ArrowRightIcon,
+  SearchIcon,
+  SparklesIcon,
+  ClipboardListIcon,
+} from '../../components/ui/icons';
 
 export default function DesignSystemShowcase() {
   const { theme, resolvedTheme } = useTheme();
@@ -37,7 +45,7 @@ export default function DesignSystemShowcase() {
   const [buttonLoading, setButtonLoading] = useState(false);
 
   return (
-    <AppShell userName="Alex Taylor" userRole="Student" unreadAlertsCount={2}>
+    <AppShell unreadAlertsCount={2}>
       <div
         style={{
           display: 'flex',
@@ -66,7 +74,7 @@ export default function DesignSystemShowcase() {
             application shell for the OnCampus platform.
           </p>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '0.5rem' }}>
-            <ThemeToggle showLabel={true} />
+            <ThemeToggle variant="pill" />
             <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
               Active mode: <strong>{theme}</strong> (Resolved: <strong>{resolvedTheme}</strong>)
             </span>
@@ -327,7 +335,7 @@ export default function DesignSystemShowcase() {
               <Button variant="secondary">Secondary Glass</Button>
               <Button variant="outline">Outline</Button>
               <Button variant="ghost">Ghost Button</Button>
-              <Button variant="emergency" leftIcon="🚨">
+              <Button variant="emergency" leftIcon={<AlertCircleIcon size={16} />}>
                 Emergency SOS
               </Button>
             </div>
@@ -364,17 +372,17 @@ export default function DesignSystemShowcase() {
               <Button variant="primary" disabled>
                 Disabled State
               </Button>
-              <Button variant="secondary" leftIcon="📁">
+              <Button variant="secondary" leftIcon={<FileTextIcon size={16} />}>
                 With Left Icon
               </Button>
-              <Button variant="outline" rightIcon="➔">
+              <Button variant="outline" rightIcon={<ArrowRightIcon size={16} />}>
                 With Right Icon
               </Button>
               <IconButton variant="glass" aria-label="Search items" title="Search">
-                🔍
+                <SearchIcon size={18} />
               </IconButton>
               <IconButton variant="ghost" aria-label="Bookmark report" title="Bookmark">
-                ⭐
+                <SparklesIcon size={18} />
               </IconButton>
             </div>
           </Card>
@@ -628,7 +636,7 @@ export default function DesignSystemShowcase() {
             }}
           >
             <EmptyState
-              icon="📋"
+              icon={<ClipboardListIcon size={36} color="var(--text-muted)" />}
               title="No Active Reports Found"
               description="You have not submitted any campus reports yet. Report a facility or IT issue to get started."
               actionLabel="Submit First Report"
