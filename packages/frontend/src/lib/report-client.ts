@@ -14,7 +14,7 @@ import {
   ReportTimelineResponse,
   ProgressNoteResponse,
 } from '@oncampus/shared';
-import { ApiError } from './api-client';
+import { ApiError, getClientAuthHeaders } from './api-client';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -50,7 +50,8 @@ export const reportApi = {
     payload: CreateReportRequest,
     idempotencyKey?: string,
   ): Promise<SingleReportResponse> {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const authHeaders = await getClientAuthHeaders();
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...authHeaders };
     if (idempotencyKey) {
       headers['Idempotency-Key'] = idempotencyKey;
     }
@@ -65,9 +66,11 @@ export const reportApi = {
 
   // 2. List own reports (Student)
   async listOwnReports(params?: ReportFilterQueryParams): Promise<ReportListResponse> {
+    const authHeaders = await getClientAuthHeaders();
     const qs = buildQueryString(params);
     const res = await fetch(`${API_BASE}/api/v1/reports${qs}`, {
       method: 'GET',
+      headers: authHeaders,
       credentials: 'include',
     });
     return handleResponse<ReportListResponse>(res);
@@ -75,8 +78,10 @@ export const reportApi = {
 
   // 3. Get single report by ID
   async getReportById(id: string): Promise<SingleReportResponse> {
+    const authHeaders = await getClientAuthHeaders();
     const res = await fetch(`${API_BASE}/api/v1/reports/${id}`, {
       method: 'GET',
+      headers: authHeaders,
       credentials: 'include',
     });
     return handleResponse<SingleReportResponse>(res);
@@ -84,8 +89,10 @@ export const reportApi = {
 
   // 4. Get report timeline
   async getReportTimeline(id: string): Promise<ReportTimelineResponse> {
+    const authHeaders = await getClientAuthHeaders();
     const res = await fetch(`${API_BASE}/api/v1/reports/${id}/timeline`, {
       method: 'GET',
+      headers: authHeaders,
       credentials: 'include',
     });
     return handleResponse<ReportTimelineResponse>(res);
@@ -154,9 +161,10 @@ export const reportApi = {
     id: string,
     payload: ConfirmResolutionRequest,
   ): Promise<SingleReportResponse> {
+    const authHeaders = await getClientAuthHeaders();
     const res = await fetch(`${API_BASE}/api/v1/reports/${id}/confirm-resolution`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
       credentials: 'include',
       body: JSON.stringify(payload),
     });
@@ -168,9 +176,10 @@ export const reportApi = {
     id: string,
     payload: RejectResolutionRequest,
   ): Promise<SingleReportResponse> {
+    const authHeaders = await getClientAuthHeaders();
     const res = await fetch(`${API_BASE}/api/v1/reports/${id}/reject-resolution`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
       credentials: 'include',
       body: JSON.stringify(payload),
     });
@@ -182,9 +191,10 @@ export const reportApi = {
     id: string,
     payload: CreateProgressNoteRequest,
   ): Promise<ProgressNoteResponse> {
+    const authHeaders = await getClientAuthHeaders();
     const res = await fetch(`${API_BASE}/api/v1/reports/${id}/progress-notes`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
       credentials: 'include',
       body: JSON.stringify(payload),
     });

@@ -181,4 +181,155 @@ export async function seedInitialTaxonomyAndConfig(db: Kysely<Database>): Promis
         .execute();
     }
   }
+
+  // 4. Seed Campus and Locations (idempotent insert)
+  let campus = await db
+    .selectFrom('campuses')
+    .where('name', '=', 'Amrita Vishwa Vidyapeetham (Amritapuri Campus)')
+    .select('id')
+    .executeTakeFirst();
+
+  if (!campus) {
+    const campusId = generateUuidV7();
+    await db
+      .insertInto('campuses')
+      .values({
+        id: campusId,
+        name: 'Amrita Vishwa Vidyapeetham (Amritapuri Campus)',
+        code: 'AM-AMR',
+        is_active: true,
+      })
+      .execute();
+    campus = { id: campusId };
+  }
+
+  const initialBuildings = [
+    { name: 'Academic Block A', code: 'AB-A' },
+    { name: 'Academic Block B', code: 'AB-B' },
+    { name: 'Main Building', code: 'MB' },
+    { name: 'Central Library', code: 'LIB' },
+    { name: 'Hostel Block 1', code: 'HB-1' },
+    { name: 'Hostel Block 2', code: 'HB-2' },
+    { name: 'Campus Cafeteria', code: 'CAF' },
+  ];
+
+  for (const bld of initialBuildings) {
+    let building = await db
+      .selectFrom('buildings')
+      .where('campus_id', '=', campus.id)
+      .where('name', '=', bld.name)
+      .select('id')
+      .executeTakeFirst();
+
+    if (!building) {
+      const buildingId = generateUuidV7();
+      await db
+        .insertInto('buildings')
+        .values({
+          id: buildingId,
+          campus_id: campus.id,
+          name: bld.name,
+          code: bld.code,
+          is_active: true,
+        })
+        .execute();
+      building = { id: buildingId };
+    }
+
+    // Seed ground and 1st floor for each building
+    for (const floorNum of [0, 1, 2]) {
+      const floorName = floorNum === 0 ? 'Ground Floor' : `Floor ${floorNum}`;
+      let floor = await db
+        .selectFrom('floors')
+        .where('building_id', '=', building.id)
+        .where('floor_number', '=', floorNum)
+        .select('id')
+        .executeTakeFirst();
+
+      if (!floor) {
+        const floorId = generateUuidV7();
+        await db
+          .insertInto('floors')
+          .values({
+            id: floorId,
+            building_id: building.id,
+            floor_number: floorNum,
+            name: floorName,
+            is_active: true,
+          })
+          .execute();
+        floor = { id: floorId };
+      }
+
+      // Seed a couple sample rooms
+      const sampleRooms = [
+        { name: `${bld.code} - Hall ${floorNum}01`, room_number: `${floorNum}01` },
+        { name: `${bld.code} - Lab ${floorNum}02`, room_number: `${floorNum}02` },
+        { name: `${bld.code} - Common Area`, room_number: null },
+      ];
+
+      for (const rm of sampleRooms) {
+        const existingRoom = await db
+          .selectFrom('rooms_areas')
+          .where('floor_id', '=', floor.id)
+          .where('name', '=', rm.name)
+          .select('id')
+          .executeTakeFirst();
+
+        if (!existingRoom) {
+          await db
+            .insertInto('rooms_areas')
+            .values({
+              id: generateUuidV7(),
+              floor_id: floor.id,
+              name: rm.name,
+              room_number: rm.room_number,
+              area_type: 'FACILITY',
+              is_active: true,
+            })
+            .execute();
+        }
+      }
+    }
+  }
+
+  // 5. Seed Campus Notices / Announcements (idempotent)
+  const existingNotice = await db.selectFrom('announcements').select('id').executeTakeFirst();
+  if (!existingNotice) {
+    // Find an admin or system user ID or reporter
+    const adminUser = await db.selectFrom('users').select('id').executeTakeFirst();
+    if (adminUser) {
+      await db
+        .insertInto('announcements')
+        .values({
+          id: generateUuidV7(),
+          author_id: adminUser.id,
+          title: 'Scheduled Campus Wi-Fi Network Optimization',
+          content:
+            'Campus ICT Services will conduct routine access point maintenance across Academic Blocks A & B this Sunday between 02:00 AM and 05:00 AM. Intermittent connectivity may occur during this maintenance window.',
+          priority: 'NORMAL',
+          target_audience: 'ALL',
+          is_pinned: true,
+          is_active: true,
+          published_at: new Date(),
+        })
+        .execute();
+
+      await db
+        .insertInto('announcements')
+        .values({
+          id: generateUuidV7(),
+          author_id: adminUser.id,
+          title: 'Monsoon Campus Cleanliness Drive',
+          content:
+            'Join the student council and facilities team this Friday afternoon for our campus-wide cleanliness and sustainability drive. Eco-bins are installed across hostel courtyards.',
+          priority: 'NORMAL',
+          target_audience: 'STUDENTS_ONLY',
+          is_pinned: false,
+          is_active: true,
+          published_at: new Date(),
+        })
+        .execute();
+    }
+  }
 }

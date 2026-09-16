@@ -21,7 +21,7 @@ export default function ProfilePage() {
 
   return (
     <AuthGuard>
-      <AppShell>
+      <AppShell cardCanvas={false}>
         <div
           style={{
             maxWidth: '720px',
@@ -59,9 +59,9 @@ export default function ProfilePage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => router.push('/change-password')}
+                onClick={() => router.push('/settings')}
               >
-                Change Password
+                Account Settings
               </Button>
               <Button variant="outline" size="sm" onClick={handleLogout}>
                 Sign Out

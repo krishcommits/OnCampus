@@ -1,26 +1,67 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { SearchIcon, BellIcon, ChevronDownIcon, UserIcon, SettingsIcon, LogOutIcon } from '../ui/icons';
+import {
+  SearchIcon,
+  BellIcon,
+  ChevronDownIcon,
+  UserIcon,
+  SettingsIcon,
+  LogOutIcon,
+} from '../ui/icons';
 import { useAuth } from '../../context/auth-context';
+import { notificationsApi, StudentNotification } from '../../lib/api-client';
+import { formatRelativeTime } from '../../lib/utils';
 
 export interface DesktopHeaderProps {
   unreadAlertsCount?: number;
 }
 
-export function DesktopHeader({ unreadAlertsCount = 1 }: DesktopHeaderProps) {
+export function DesktopHeader({ unreadAlertsCount: initialCount }: DesktopHeaderProps) {
   const router = useRouter();
   const { user, logout } = useAuth();
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown on outside click
+  // Search state
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Dropdown states
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
+
+  // Notifications state
+  const [notifications, setNotifications] = useState<StudentNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(initialCount ?? 0);
+
+  const fetchNotifs = useCallback(async () => {
+    try {
+      const res = await notificationsApi.getNotifications();
+      if (res.data) {
+        setNotifications(res.data.notifications || []);
+        setUnreadCount(res.data.unreadCount ?? 0);
+      }
+    } catch {
+      // Non-fatal if offline
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchNotifs();
+    const interval = setInterval(fetchNotifs, 15000);
+    return () => clearInterval(interval);
+  }, [fetchNotifs]);
+
+  // Close popups on outside click
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setDropdownOpen(false);
+      }
+      if (notifRef.current && !notifRef.current.contains(event.target as Node)) {
+        setNotifOpen(false);
       }
     }
     document.addEventListener('mousedown', handleClickOutside);
@@ -29,10 +70,49 @@ export function DesktopHeader({ unreadAlertsCount = 1 }: DesktopHeaderProps) {
     };
   }, []);
 
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (searchQuery.trim()) {
+      router.push(`/reports?search=${encodeURIComponent(searchQuery.trim())}`);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationsApi.markAllAsRead();
+      setUnreadCount(0);
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    } catch (err) {
+      console.warn('Failed to mark all as read:', err);
+    }
+  };
+
+  const handleNotificationClick = async (notif: StudentNotification) => {
+    if (!notif.isRead) {
+      try {
+        await notificationsApi.markAsRead(notif.id);
+        setUnreadCount((c) => Math.max(0, c - 1));
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n)),
+        );
+      } catch {
+        // ignore
+      }
+    }
+    setNotifOpen(false);
+    if (notif.actionUrl) {
+      router.push(notif.actionUrl);
+    }
+  };
+
   const handleLogout = async () => {
     setDropdownOpen(false);
     await logout();
-    router.push('/login');
+    if (typeof window !== 'undefined') {
+      window.location.replace('/login');
+    } else {
+      router.push('/login');
+    }
   };
 
   const getDisplayName = () => {
@@ -60,7 +140,8 @@ export function DesktopHeader({ unreadAlertsCount = 1 }: DesktopHeaderProps) {
       }}
     >
       {/* Search Input Bar Capsule */}
-      <div
+      <form
+        onSubmit={handleSearchSubmit}
         style={{
           position: 'relative',
           display: 'flex',
@@ -85,6 +166,8 @@ export function DesktopHeader({ unreadAlertsCount = 1 }: DesktopHeaderProps) {
         <input
           type="text"
           placeholder="Search for issues, locations or keywords..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
           style={{
             width: '100%',
             height: '42px',
@@ -106,43 +189,164 @@ export function DesktopHeader({ unreadAlertsCount = 1 }: DesktopHeaderProps) {
             e.currentTarget.style.backgroundColor = '#f8fafc';
           }}
         />
-      </div>
+      </form>
 
       {/* Right Controls: Notifications & Student Profile */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-        {/* Notification Bell with Badge */}
-        <Link
-          href="/alerts"
-          aria-label="Notifications"
-          style={{
-            position: 'relative',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '38px',
-            height: '38px',
-            borderRadius: '50%',
-            color: '#334155',
-            textDecoration: 'none',
-            transition: 'background-color 0.15s ease',
-          }}
-        >
-          <BellIcon size={20} color="#334155" />
-          {unreadAlertsCount > 0 && (
-            <span
+      <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+        {/* Notification Bell with Popup Drawer */}
+        <div style={{ position: 'relative' }} ref={notifRef}>
+          <button
+            onClick={() => setNotifOpen((prev) => !prev)}
+            aria-label="Notifications"
+            style={{
+              position: 'relative',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '38px',
+              height: '38px',
+              borderRadius: '50%',
+              backgroundColor: notifOpen ? '#f1f5f9' : 'transparent',
+              border: 'none',
+              color: '#334155',
+              cursor: 'pointer',
+              transition: 'background-color 0.15s ease',
+            }}
+          >
+            <BellIcon size={20} color="#334155" />
+            {unreadCount > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '5px',
+                  right: '5px',
+                  minWidth: '16px',
+                  height: '16px',
+                  borderRadius: '9999px',
+                  backgroundColor: '#ef4444',
+                  color: '#ffffff',
+                  fontSize: '0.65rem',
+                  fontWeight: 800,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '0 3px',
+                  boxShadow: '0 0 0 2px #ffffff',
+                }}
+              >
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
+
+          {/* Notifications Drawer Dropdown */}
+          {notifOpen && (
+            <div
               style={{
                 position: 'absolute',
-                top: '7px',
-                right: '7px',
-                width: '7px',
-                height: '7px',
-                borderRadius: '50%',
-                backgroundColor: '#ef4444',
-                boxShadow: '0 0 0 2px #ffffff',
+                top: 'calc(100% + 8px)',
+                right: 0,
+                width: '340px',
+                backgroundColor: '#ffffff',
+                borderRadius: '16px',
+                border: '1px solid #e5e7eb',
+                boxShadow: '0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.04)',
+                zIndex: 60,
+                overflow: 'hidden',
+                display: 'flex',
+                flexDirection: 'column',
               }}
-            />
+            >
+              <div
+                style={{
+                  padding: '0.875rem 1rem',
+                  borderBottom: '1px solid #f1f5f9',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.9375rem', color: '#111827' }}>
+                    Notifications
+                  </span>
+                  {unreadCount > 0 && (
+                    <span style={{ padding: '0.1rem 0.4rem', borderRadius: '9999px', backgroundColor: '#fee2e2', color: '#dc2626', fontSize: '0.7rem', fontWeight: 700 }}>
+                      {unreadCount} new
+                    </span>
+                  )}
+                </div>
+
+                {unreadCount > 0 && (
+                  <button
+                    onClick={handleMarkAllRead}
+                    style={{
+                      border: 'none',
+                      backgroundColor: 'transparent',
+                      color: '#10b981',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Mark all read
+                  </button>
+                )}
+              </div>
+
+              <div style={{ maxHeight: '340px', overflowY: 'auto' }}>
+                {notifications.length === 0 ? (
+                  <div style={{ padding: '2rem 1rem', textAlign: 'center', color: '#9ca3af', fontSize: '0.84rem' }}>
+                    No new notifications
+                  </div>
+                ) : (
+                  notifications.map((notif) => (
+                    <div
+                      key={notif.id}
+                      onClick={() => handleNotificationClick(notif)}
+                      style={{
+                        padding: '0.75rem 1rem',
+                        borderBottom: '1px solid #f8fafc',
+                        backgroundColor: notif.isRead ? '#ffffff' : '#f0fdf4',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '0.2rem',
+                        transition: 'background-color 0.15s ease',
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#f8fafc')}
+                      onMouseLeave={(e) =>
+                        (e.currentTarget.style.backgroundColor = notif.isRead ? '#ffffff' : '#f0fdf4')
+                      }
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#111827' }}>
+                          {notif.title}
+                        </span>
+                        <span style={{ fontSize: '0.7rem', color: '#9ca3af' }}>
+                          {formatRelativeTime(notif.createdAt)}
+                        </span>
+                      </div>
+                      <p style={{ margin: 0, fontSize: '0.75rem', color: '#4b5563', lineHeight: 1.4 }}>
+                        {notif.body}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div style={{ padding: '0.5rem', backgroundColor: '#f9fafb', borderTop: '1px solid #f1f5f9', textAlign: 'center' }}>
+                <Link
+                  href="/notices"
+                  onClick={() => setNotifOpen(false)}
+                  style={{ fontSize: '0.75rem', fontWeight: 600, color: '#10b981', textDecoration: 'none' }}
+                >
+                  View Campus Bulletins →
+                </Link>
+              </div>
+            </div>
           )}
-        </Link>
+        </div>
 
         {/* Student Profile Pill & Dropdown */}
         <div style={{ position: 'relative' }} ref={dropdownRef}>
@@ -264,7 +468,7 @@ export function DesktopHeader({ unreadAlertsCount = 1 }: DesktopHeaderProps) {
               </Link>
 
               <Link
-                href="/profile"
+                href="/settings"
                 role="menuitem"
                 onClick={() => setDropdownOpen(false)}
                 style={{
@@ -328,4 +532,3 @@ export function DesktopHeader({ unreadAlertsCount = 1 }: DesktopHeaderProps) {
     </header>
   );
 }
-

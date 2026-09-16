@@ -57,7 +57,11 @@ function ConfirmHandler() {
               }
               if (isMounted) {
                 setStatusMessage('Campus email verified! Entering dashboard...');
-                router.replace(safeNext);
+                if (typeof window !== 'undefined') {
+                  window.location.replace(safeNext);
+                } else {
+                  router.replace(safeNext);
+                }
               }
               return;
             }
@@ -79,7 +83,11 @@ function ConfirmHandler() {
                 }
                 if (isMounted) {
                   setStatusMessage('Campus email verified! Entering dashboard...');
-                  router.replace(safeNext);
+                  if (typeof window !== 'undefined') {
+                    window.location.replace(safeNext);
+                  } else {
+                    router.replace(safeNext);
+                  }
                 }
                 return;
               }
@@ -212,6 +220,17 @@ function ConfirmHandler() {
           window.history.replaceState(null, '', window.location.pathname);
         }
 
+        // Set auth and verification cookies for server-side middleware and API requests
+        if (typeof document !== 'undefined') {
+          document.cookie =
+            'oncampus_campus_verified=true; path=/; max-age=31536000; SameSite=Lax';
+          if (verifiedSession.access_token) {
+            document.cookie = `oncampus_access_token=${encodeURIComponent(
+              verifiedSession.access_token,
+            )}; path=/; max-age=31536000; SameSite=Lax`;
+          }
+        }
+
         // 8. Process linking or student profile sync
         if (linkingTicket) {
           setStatusMessage('Linking campus email to your account...');
@@ -224,25 +243,30 @@ function ConfirmHandler() {
             console.warn('verifyAndLinkTicket notice:', linkErr);
           }
 
-          if (typeof document !== 'undefined') {
-            document.cookie =
-              'oncampus_campus_verified=true; path=/; max-age=31536000; SameSite=Lax';
-          }
-
+          // Non-blocking metadata sync with timeout so Supabase locks never block redirect
           try {
-            await supabase.auth.updateUser({
-              data: {
-                campus_verified: true,
-                campus_email: verifiedSession.user.email,
-              },
-            });
+            await Promise.race([
+              supabase.auth.updateUser({
+                data: {
+                  campus_verified: true,
+                  campus_email: verifiedSession.user.email,
+                },
+              }),
+              new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('updateUser timeout')), 2000),
+              ),
+            ]);
           } catch (updateErr) {
             console.warn('Campus verified metadata update notice:', updateErr);
           }
 
           if (isMounted) {
             setStatusMessage('Campus email verified! Entering dashboard...');
-            router.replace(safeNext);
+            if (typeof window !== 'undefined') {
+              window.location.replace(safeNext);
+            } else {
+              router.replace(safeNext);
+            }
           }
           return;
         }
@@ -264,7 +288,11 @@ function ConfirmHandler() {
 
         if (isMounted) {
           setStatusMessage('Confirmed! Entering dashboard...');
-          router.replace(safeNext);
+          if (typeof window !== 'undefined') {
+            window.location.replace(safeNext);
+          } else {
+            router.replace(safeNext);
+          }
         }
       } catch (err) {
         if (isMounted) {

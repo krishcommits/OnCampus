@@ -13,6 +13,9 @@ import { mediaRoutes } from './routes/media.js';
 import { reportRoutes } from './routes/reports.js';
 import { staffReportRoutes } from './routes/staff-reports.js';
 import { adminReportRoutes } from './routes/admin-reports.js';
+import { noticeRoutes } from './routes/notices.js';
+import { studentNotificationRoutes } from './routes/student-notifications.js';
+import { lostFoundRoutes } from './routes/lost-found.js';
 import { getIdentityProvider } from './auth/identity-provider.js';
 import { AuthService } from './auth/auth-service.js';
 import { UserService } from './services/user-service.js';
@@ -140,6 +143,18 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
   await app.register(adminReportRoutes, {
     prefix: '/api/v1',
     reportService,
+    authMiddleware,
+  });
+  await app.register(noticeRoutes, {
+    prefix: '/api/v1',
+    authMiddleware,
+  });
+  await app.register(studentNotificationRoutes, {
+    prefix: '/api/v1',
+    authMiddleware,
+  });
+  await app.register(lostFoundRoutes, {
+    prefix: '/api/v1',
     authMiddleware,
   });
 

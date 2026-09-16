@@ -329,6 +329,21 @@ export class ReportService {
           })}::jsonb`,
         })
         .execute();
+
+      // Create in-app notification for the reporter
+      const notifId = generateUuidV7();
+      await trx
+        .insertInto('notifications')
+        .values({
+          id: notifId,
+          recipient_id: user.id,
+          event_type: 'REPORT_SUBMITTED',
+          title: 'Report Submitted',
+          body: `Your report "${input.title}" (${trackingNumber}) has been submitted successfully.`,
+          action_url: `/reports`,
+          is_read: false,
+        })
+        .execute();
     });
 
     return this.getReportById(user, reportId);

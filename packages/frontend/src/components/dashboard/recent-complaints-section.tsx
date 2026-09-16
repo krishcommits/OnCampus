@@ -19,37 +19,6 @@ interface RecentComplaintsSectionProps {
   onRetry?: () => void;
 }
 
-// Fallback sample cards from the design reference when user has 0 reports
-const SAMPLE_COMPLAINTS = [
-  {
-    id: 'sample-1',
-    title: 'Broken Wi-Fi in Block A',
-    location: 'Academic Block A',
-    status: 'Pending',
-    statusType: 'pending',
-    time: '2h ago',
-    category: 'wifi',
-  },
-  {
-    id: 'sample-2',
-    title: 'Street light not working',
-    location: 'Main Road',
-    status: 'In Progress',
-    statusType: 'in_progress',
-    time: '1d ago',
-    category: 'light',
-  },
-  {
-    id: 'sample-3',
-    title: 'Overflowing dustbin',
-    location: 'Hostel Block C',
-    status: 'Resolved',
-    statusType: 'resolved',
-    time: '3d ago',
-    category: 'waste',
-  },
-];
-
 export function RecentComplaintsSection({
   reports,
   isLoading = false,
@@ -302,115 +271,61 @@ export function RecentComplaintsSection({
             );
           })
         ) : (
-          // Reference sample cards when student has 0 reports
-          SAMPLE_COMPLAINTS.map((item) => {
-            const badge = getStatusBadgeStyle(item.status);
-            const theme = getCategoryTheme(item.title);
-
-            return (
-              <Link
-                key={item.id}
-                href="/reports/new"
+          // Clean empty state when student has 0 reports
+          <div
+            style={{
+              gridColumn: '1 / -1',
+              backgroundColor: '#ffffff',
+              borderRadius: '18px',
+              border: '1px solid #f1f5f9',
+              padding: '2.5rem 1.5rem',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              textAlign: 'center',
+              gap: '0.75rem',
+            }}
+          >
+            <div
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '50%',
+                backgroundColor: '#ecfdf5',
+                color: '#10b981',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <AlertCircleIcon size={22} color="#10b981" />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                No reports yet
+              </h3>
+              <p style={{ margin: '0.25rem 0 0 0', fontSize: '0.875rem', color: '#64748b' }}>
+                Your submitted complaints will appear here once created.
+              </p>
+            </div>
+            <Link href="/reports/new" style={{ textDecoration: 'none', marginTop: '0.5rem' }}>
+              <button
                 style={{
-                  backgroundColor: '#ffffff',
-                  borderRadius: '18px',
-                  border: '1px solid #f1f5f9',
-                  boxShadow: '0 2px 10px -2px rgba(0, 0, 0, 0.02)',
-                  padding: '1.25rem 1.5rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  minHeight: '125px',
-                  textDecoration: 'none',
-                  color: 'inherit',
-                  transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-2px)';
-                  e.currentTarget.style.boxShadow = '0 6px 16px -2px rgba(0, 0, 0, 0.05)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'translateY(0)';
-                  e.currentTarget.style.boxShadow = '0 2px 10px -2px rgba(0, 0, 0, 0.02)';
+                  padding: '0.5rem 1.25rem',
+                  borderRadius: '9999px',
+                  backgroundColor: '#0f172a',
+                  color: '#ffffff',
+                  fontSize: '0.8125rem',
+                  fontWeight: 600,
+                  border: 'none',
+                  cursor: 'pointer',
                 }}
               >
-                {/* Top Row: Category Icon + Title & Location */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <div
-                    style={{
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '50%',
-                      backgroundColor: theme.bg,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {item.category === 'wifi' && <AlertCircleIcon size={20} color="#ef4444" />}
-                    {item.category === 'light' && <LightbulbIcon size={20} color="#ca8a04" />}
-                    {item.category === 'waste' && <TrashIcon size={20} color="#10b981" />}
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <h3
-                      style={{
-                        margin: 0,
-                        fontSize: '0.9375rem',
-                        fontWeight: 700,
-                        color: '#0f172a',
-                      }}
-                    >
-                      {item.title}
-                    </h3>
-                    <span
-                      style={{
-                        fontSize: '0.8125rem',
-                        color: '#64748b',
-                        marginTop: '2px',
-                      }}
-                    >
-                      {item.location}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Bottom Row: Status Badge + Relative Time */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    marginTop: '1rem',
-                  }}
-                >
-                  <span
-                    style={{
-                      backgroundColor: badge.bg,
-                      color: badge.text,
-                      padding: '3px 10px',
-                      borderRadius: '9999px',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {item.status}
-                  </span>
-
-                  <span
-                    style={{
-                      fontSize: '0.8125rem',
-                      color: '#94a3b8',
-                      fontWeight: 500,
-                    }}
-                  >
-                    {item.time}
-                  </span>
-                </div>
-              </Link>
-            );
-          })
+                + Report an issue →
+              </button>
+            </Link>
+          </div>
         )}
       </div>
     </section>

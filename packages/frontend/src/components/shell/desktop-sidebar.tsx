@@ -25,14 +25,14 @@ const PRIMARY_NAV: NavItemConfig[] = [
   { label: 'Home', href: '/dashboard', icon: HomeIcon },
   { label: 'Report', href: '/reports/new', icon: PlusIcon },
   { label: 'My Complaints', href: '/reports', icon: ClipboardListIcon },
-  { label: 'Notices', href: '/alerts', icon: BellIcon },
+  { label: 'Notices', href: '/notices', icon: BellIcon },
   { label: 'Explore', href: '/explore', icon: CompassIcon },
   { label: 'Analytics', href: '/analytics', icon: BarChartIcon },
 ];
 
 const SECONDARY_NAV: NavItemConfig[] = [
-  { label: 'Settings', href: '/profile', icon: SettingsIcon },
-  { label: 'Help', href: '/help', icon: HelpCircleIcon },
+  { label: 'Settings', href: '/settings', icon: SettingsIcon },
+  { label: 'Help', href: '/contact', icon: HelpCircleIcon },
 ];
 
 export function DesktopSidebar() {
