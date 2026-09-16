@@ -5,9 +5,10 @@ import { useAuth } from '../../context/auth-context';
 import { AuthGuard } from '../../components/auth-guard';
 import { AppShell } from '../../components/shell/app-shell';
 import {
-  StudentHeader,
-  ReportMetricsCards,
-  RecentReportsList,
+  DashboardHero,
+  RecentComplaintsSection,
+  QuickActionsSection,
+  BottomCtaBanner,
   ReportMetrics,
 } from '../../components/dashboard';
 import { reportApi } from '../../lib/report-client';
@@ -24,7 +25,7 @@ export default function DashboardPage() {
     setIsLoadingReports(true);
     setReportError(null);
     try {
-      const res = await reportApi.listOwnReports({ limit: 20 });
+      const res = await reportApi.listOwnReports({ limit: 10 });
       setReports(res.data || []);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to load reports';
@@ -85,7 +86,11 @@ export default function DashboardPage() {
 
   return (
     <AuthGuard>
-      <AppShell unreadAlertsCount={metrics.awaitingConfirmationCount}>
+      <AppShell
+        unreadAlertsCount={metrics.awaitingConfirmationCount}
+        cardCanvas={false}
+        showHeader={true}
+      >
         <div
           style={{
             display: 'flex',
@@ -94,21 +99,13 @@ export default function DashboardPage() {
             width: '100%',
           }}
         >
-          {/* Personalized Student Header */}
-          {user && <StudentHeader user={user} />}
-
-          {/* Metrics Overview Cards */}
-          <section aria-label="Report Metrics Overview">
-            <ReportMetricsCards metrics={metrics} isLoading={isLoadingReports} />
-          </section>
-
-          {/* Student Confirmation Alert Banner if any reports are awaiting confirmation */}
+          {/* Action Required Alert Banner if any reports are awaiting confirmation */}
           {metrics.awaitingConfirmationCount > 0 && !isLoadingReports && (
             <div
               style={{
                 backgroundColor: '#fffbeb',
                 border: '1px solid #fde68a',
-                borderRadius: 'var(--radius-md)',
+                borderRadius: '16px',
                 padding: '1rem 1.25rem',
                 display: 'flex',
                 alignItems: 'center',
@@ -118,13 +115,12 @@ export default function DashboardPage() {
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <ClockIcon size={22} color="#b45309" />
+                <ClockIcon size={20} color="#b45309" />
                 <div>
                   <h4
-                    style={{ margin: 0, color: '#92400e', fontSize: '0.9375rem', fontWeight: 700 }}
+                    style={{ margin: 0, color: '#92400e', fontSize: '0.875rem', fontWeight: 700 }}
                   >
-                    Action Required: {metrics.awaitingConfirmationCount} Resolved Report(s) Awaiting
-                    Your Verification
+                    Action Required: {metrics.awaitingConfirmationCount} Resolved Report(s) Awaiting Your Verification
                   </h4>
                   <p
                     style={{
@@ -133,23 +129,32 @@ export default function DashboardPage() {
                       fontSize: '0.8125rem',
                     }}
                   >
-                    Campus staff have resolved an issue you reported. Please review and confirm the
-                    resolution or reject if unresolved.
+                    Campus staff have resolved an issue you reported. Please review and confirm the resolution.
                   </p>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Recent Reports List + Right Message Banner */}
-          <RecentReportsList
-            reports={reports.slice(0, 5)}
+          {/* Hero Section matching Dashboard.png */}
+          <DashboardHero user={user} />
+
+          {/* Recent Complaints (3 Cards) */}
+          <RecentComplaintsSection
+            reports={reports}
             isLoading={isLoadingReports}
             error={reportError}
             onRetry={fetchReports}
           />
+
+          {/* Quick Actions (4 Cards) */}
+          <QuickActionsSection />
+
+          {/* Bottom Community CTA Banner */}
+          <BottomCtaBanner />
         </div>
       </AppShell>
     </AuthGuard>
   );
 }
+

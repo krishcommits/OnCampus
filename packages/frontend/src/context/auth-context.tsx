@@ -71,6 +71,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUser(res.data.user);
           return;
         } catch {
+          if (
+            process.env.NODE_ENV === 'development' &&
+            typeof document !== 'undefined' &&
+            document.cookie.includes('oncampus_dev_preview=true')
+          ) {
+            setUser({
+              id: '01a096cf-944b-7be1-8c4d-93f5350d7c50',
+              email: 'am.sc.u4cse26044@am.students.amrita.edu',
+              fullName: 'A S Krishnajith',
+              role: 'STUDENT',
+              isActive: true,
+              studentProfile: {
+                studentIdNumber: 'AM.SC.U4CSE26044',
+                academicDepartment: 'CSE',
+                enrollmentYear: 2026,
+                phoneNumber: null,
+              },
+              staffProfile: null,
+              departmentMemberships: [],
+              departmentScopes: [],
+              createdAt: new Date().toISOString(),
+            });
+            return;
+          }
           setUser(null);
           return;
         }

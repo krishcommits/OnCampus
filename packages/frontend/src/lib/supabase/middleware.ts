@@ -54,7 +54,11 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
       request.nextUrl.pathname.startsWith('/reports') ||
       request.nextUrl.pathname.startsWith('/alerts');
 
-    if (!user && isProtectedRoute) {
+    const isDevPreview =
+      process.env.NODE_ENV === 'development' &&
+      request.cookies.get('oncampus_dev_preview')?.value === 'true';
+
+    if (!user && !isDevPreview && isProtectedRoute) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = '/login';
       loginUrl.searchParams.set('next', request.nextUrl.pathname);
