@@ -10,6 +10,8 @@ export interface AuthUserIdentity {
   providerSubjectId: string;
   email: string;
   isEmailVerified: boolean;
+  fullName?: string;
+  metadata?: Record<string, unknown>;
 }
 
 export interface AuthSessionResult {

@@ -47,8 +47,16 @@ export class SupabaseIdentityProvider implements IdentityProvider {
       password: credentials.password,
     });
 
-    if (error || !data.user) {
-      throw new Error(error?.message || 'Failed to register identity in Supabase Auth');
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (msg.includes('already registered') || msg.includes('user already exists')) {
+        throw new Error('An account with this email address already exists');
+      }
+      throw new Error(error.message);
+    }
+
+    if (!data.user || (Array.isArray(data.user.identities) && data.user.identities.length === 0)) {
+      throw new Error('An account with this email address already exists');
     }
 
     return {
@@ -65,6 +73,10 @@ export class SupabaseIdentityProvider implements IdentityProvider {
     });
 
     if (error || !data.session || !data.user) {
+      const msg = error?.message?.toLowerCase() || '';
+      if (msg.includes('email not confirmed')) {
+        throw new Error('Please confirm your email address before signing in.');
+      }
       throw new Error(error?.message || 'Invalid email or password');
     }
 
@@ -83,10 +95,20 @@ export class SupabaseIdentityProvider implements IdentityProvider {
       throw new Error(error?.message || 'Invalid or expired session token');
     }
 
+    const metadata = (data.user.user_metadata || {}) as Record<string, unknown>;
+    const fullName =
+      typeof metadata.full_name === 'string'
+        ? metadata.full_name
+        : typeof metadata.name === 'string'
+          ? metadata.name
+          : undefined;
+
     return {
       providerSubjectId: data.user.id,
       email: data.user.email || '',
       isEmailVerified: !!data.user.email_confirmed_at,
+      fullName,
+      metadata,
     };
   }
 

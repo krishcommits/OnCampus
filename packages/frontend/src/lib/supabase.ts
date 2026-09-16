@@ -1,18 +1,26 @@
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createBrowserClient } from '@supabase/ssr';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 let supabaseBrowserClient: SupabaseClient | null = null;
 
 export function getSupabaseBrowserClient(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  if (!url || !anonKey) {
+  if (!url || !key) {
     return null;
   }
 
   if (!supabaseBrowserClient) {
-    supabaseBrowserClient = createClient(url, anonKey);
+    supabaseBrowserClient = createBrowserClient(url, key);
   }
 
   return supabaseBrowserClient;
 }
+
+export { createClient as createBrowserSupabaseClient } from './supabase/client.js';
+export { createClient as createServerSupabaseClient } from './supabase/server.js';
+export { updateSession } from './supabase/middleware.js';
+

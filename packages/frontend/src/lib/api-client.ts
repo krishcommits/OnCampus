@@ -65,11 +65,39 @@ export const authApi = {
     return handleResponse(res);
   },
 
-  async getMe(): Promise<AuthMeResponse> {
+  async getMe(token?: string): Promise<AuthMeResponse> {
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
     const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
       method: 'GET',
-      headers: {},
+      headers,
       credentials: 'include',
+    });
+    return handleResponse<AuthMeResponse>(res);
+  },
+
+  async syncStudent(payload: {
+    accessToken?: string;
+    providerSubjectId?: string;
+    email?: string;
+    fullName?: string;
+    institution?: string;
+    studentIdNumber?: string;
+    academicDepartment?: string;
+    enrollmentYear?: number;
+    phoneNumber?: string;
+  }): Promise<AuthMeResponse> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (payload.accessToken) {
+      headers['Authorization'] = `Bearer ${payload.accessToken}`;
+    }
+    const res = await fetch(`${API_BASE}/api/v1/auth/sync-student`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify(payload),
     });
     return handleResponse<AuthMeResponse>(res);
   },
@@ -96,6 +124,98 @@ export const authApi = {
     const res = await fetch(`${API_BASE}/api/v1/auth/verify-email`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(res);
+  },
+
+  async checkOAuthStatus(token?: string): Promise<{
+    data: {
+      linked: boolean;
+      user?: AuthMeResponse['data']['user'];
+      providerEmail?: string;
+      providerSubjectId?: string;
+      fullName?: string;
+    };
+  }> {
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    const res = await fetch(`${API_BASE}/api/v1/auth/oauth-status`, {
+      method: 'GET',
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
+  async linkCampusEmail(payload: {
+    campusEmail: string;
+    oauthProviderSubjectId: string;
+    providerName?: string;
+    fullName?: string;
+    accessToken?: string;
+  }): Promise<AuthMeResponse> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (payload.accessToken) {
+      headers['Authorization'] = `Bearer ${payload.accessToken}`;
+    }
+    const res = await fetch(`${API_BASE}/api/v1/auth/link-campus-email`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    return handleResponse<AuthMeResponse>(res);
+  },
+
+  async createLinkingTicket(payload: {
+    campusEmail: string;
+    oauthProviderSubjectId: string;
+    providerName?: string;
+    fullName?: string;
+  }): Promise<{ data: { ticketId: string; expiresAt: number; campusEmail: string; status: string } }> {
+    const res = await fetch(`${API_BASE}/api/v1/auth/create-linking-ticket`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(res);
+  },
+
+  async getLinkingTicketStatus(ticketId: string): Promise<{
+    data: {
+      ticketId: string;
+      status: 'PENDING' | 'VERIFIED' | 'EXPIRED';
+      campusEmail: string;
+    };
+  }> {
+    const res = await fetch(
+      `${API_BASE}/api/v1/auth/linking-ticket-status?ticketId=${encodeURIComponent(ticketId)}`,
+      {
+        method: 'GET',
+      },
+    );
+    return handleResponse(res);
+  },
+
+  async verifyAndLinkTicket(payload: {
+    ticketId: string;
+    accessToken?: string;
+  }): Promise<{
+    data: {
+      success: boolean;
+      user: AuthMeResponse['data']['user'];
+    };
+  }> {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (payload.accessToken) {
+      headers['Authorization'] = `Bearer ${payload.accessToken}`;
+    }
+    const res = await fetch(`${API_BASE}/api/v1/auth/verify-and-link-ticket`, {
+      method: 'POST',
+      headers,
       body: JSON.stringify(payload),
     });
     return handleResponse(res);

@@ -1,49 +1,364 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { AuthUser, LoginRequest, RegisterRequest } from '@oncampus/shared';
 import { authApi } from '../lib/api-client';
+import { createClient } from '../lib/supabase/client';
+
+export interface RegisterPayload extends RegisterRequest {
+  institution?: string;
+}
+
+export interface RegisterResult {
+  requiresEmailConfirmation: boolean;
+}
 
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
   error: string | null;
   login: (credentials: LoginRequest) => Promise<void>;
-  register: (payload: RegisterRequest) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<RegisterResult>;
   logout: () => Promise<void>;
+  signInWithOAuth: (provider?: 'google') => Promise<void>;
+  changePassword: (newPassword: string) => Promise<void>;
   refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function createFallbackAuthUser(
+  id: string,
+  email: string,
+  fullName: string,
+  institution?: string,
+): AuthUser {
+  return {
+    id,
+    email,
+    fullName,
+    role: 'STUDENT',
+    isActive: true,
+    studentProfile: {
+      studentIdNumber: 'STU-TEMP',
+      academicDepartment: institution || null,
+      enrollmentYear: new Date().getFullYear(),
+      phoneNumber: null,
+    },
+    staffProfile: null,
+    departmentMemberships: [],
+    departmentScopes: [],
+    createdAt: new Date().toISOString(),
+  };
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const supabase = useMemo(() => createClient(), []);
+
   const refreshUser = useCallback(async () => {
     try {
-      const res = await authApi.getMe();
-      setUser(res.data.user);
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const session = sessionData?.session;
+
+      if (sessionError || !session) {
+        // Fallback: check if backend session cookie exists
+        try {
+          const res = await authApi.getMe();
+          setUser(res.data.user);
+          return;
+        } catch {
+          setUser(null);
+          return;
+        }
+      }
+
+      // Check if user has an authorized campus email or is campus verified
+      const userEmail = session.user.email?.toLowerCase().trim() || '';
+      const isAmritaDomain =
+        userEmail.endsWith('@am.students.amrita.edu') ||
+        userEmail.endsWith('.amrita.edu') ||
+        userEmail === 'amrita.edu';
+      const isCampusVerified = isAmritaDomain || session.user.user_metadata?.campus_verified === true;
+
+      // 1. If not campus verified, check if already linked in backend
+      if (!isCampusVerified) {
+        try {
+          const statusRes = await authApi.checkOAuthStatus(session.access_token);
+          if (statusRes.data.linked && statusRes.data.user) {
+            setUser(statusRes.data.user);
+            return;
+          }
+        } catch {
+          // Unlinked OAuth user
+        }
+        // Do NOT sign out the OAuth session, but do NOT set student user either
+        setUser(null);
+        return;
+      }
+
+      // 2. Campus verified user: retrieve OnCampus profile using the access token
+      try {
+        const res = await authApi.getMe(session.access_token);
+        setUser(res.data.user);
+      } catch {
+        // Auto-sync or fallback to Supabase session metadata
+        const { data: userData } = await supabase.auth.getUser();
+        if (userData?.user) {
+          const meta = (userData.user.user_metadata || {}) as Record<string, string>;
+          try {
+            const synced = await authApi.syncStudent({
+              accessToken: session.access_token,
+              providerSubjectId: userData.user.id,
+              email: userEmail,
+              fullName: meta.full_name || meta.name || '',
+              institution: meta.institution,
+            });
+            setUser(synced.data.user);
+          } catch {
+            // Fallback: construct authenticated student from active session
+            setUser(
+              createFallbackAuthUser(
+                userData.user.id,
+                userEmail,
+                meta.full_name || meta.name || userEmail.split('@')[0],
+                meta.institution,
+              ),
+            );
+          }
+        } else {
+          setUser(null);
+        }
+      }
     } catch {
       setUser(null);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [supabase]);
 
   useEffect(() => {
     refreshUser();
-  }, [refreshUser]);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        setUser(null);
+        setIsLoading(false);
+      } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
+        if (session) {
+          refreshUser();
+        }
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [refreshUser, supabase]);
 
   const login = async (credentials: LoginRequest) => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await authApi.login(credentials);
-      setUser(res.data.user);
+      const normalizedEmail = credentials.email.trim().toLowerCase();
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password: credentials.password,
+      });
+
+      if (signInError || !data.session) {
+        const msg = signInError?.message?.toLowerCase() || '';
+        if (msg.includes('email not confirmed')) {
+          const unconfErr = new Error('Please confirm your email address before signing in.');
+          setError(unconfErr.message);
+          throw unconfErr;
+        }
+        if (msg.includes('rate limit') || msg.includes('too many requests')) {
+          const rateErr = new Error('Too many attempts. Please try again in a few minutes.');
+          setError(rateErr.message);
+          throw rateErr;
+        }
+        if (msg.includes('network') || msg.includes('failed to fetch')) {
+          const netErr = new Error('Network error: Unable to reach authentication service. Please check your connection.');
+          setError(netErr.message);
+          throw netErr;
+        }
+        const credErr = new Error('Invalid email or password.');
+        setError(credErr.message);
+        throw credErr;
+      }
+
+      // Supabase authentication succeeded! Clear any previous errors immediately.
+      setError(null);
+
+      // Attempt to fetch or sync profile from OnCampus backend
+      try {
+        const res = await authApi.getMe(data.session.access_token);
+        setUser(res.data.user);
+      } catch {
+        // If backend is momentarily offline or profile not yet indexed,
+        // DO NOT report invalid credentials! The Supabase session is 100% valid.
+        const sbUser = data.session.user;
+        const meta = (sbUser.user_metadata || {}) as Record<string, string>;
+        setUser(
+          createFallbackAuthUser(
+            sbUser.id,
+            sbUser.email || normalizedEmail,
+            meta.full_name || meta.name || normalizedEmail.split('@')[0],
+            meta.institution,
+          ),
+        );
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Login failed';
+      const raw = err instanceof Error ? err.message : 'Authentication failed.';
+      const lower = raw.toLowerCase();
+      let userMsg = raw;
+      if (lower.includes('failed to fetch') || lower.includes('network')) {
+        userMsg = 'Network error: Unable to reach authentication service. Please check your connection.';
+      }
+      setError(userMsg);
+      throw new Error(userMsg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const register = async (payload: RegisterPayload): Promise<RegisterResult> => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const normalizedEmail = payload.email.trim().toLowerCase();
+
+      // 1. Register with Supabase Auth with explicit confirmation redirect
+      const origin =
+        typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+      const emailRedirectTo = `${origin}/auth/confirm?next=/dashboard`;
+
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password: payload.password,
+        options: {
+          emailRedirectTo,
+          data: {
+            full_name: payload.fullName.trim(),
+            institution: payload.institution,
+          },
+        },
+      });
+
+      if (signUpError) {
+        const lower = signUpError.message.toLowerCase();
+        if (lower.includes('already registered') || lower.includes('user already exists') || lower.includes('already exists')) {
+          const existsErr = new Error('An account with this email already exists. Please sign in.');
+          setError(existsErr.message);
+          throw existsErr;
+        }
+        if (lower.includes('rate limit') || lower.includes('too many requests')) {
+          const rateErr = new Error('Too many registration attempts. Please try again in a few minutes.');
+          setError(rateErr.message);
+          throw rateErr;
+        }
+        if (lower.includes('network') || lower.includes('failed to fetch')) {
+          const netErr = new Error('Network error: Unable to reach authentication service. Please check your connection.');
+          setError(netErr.message);
+          throw netErr;
+        }
+        if (lower.includes('signups are disabled')) {
+          const disErr = new Error(
+            'Email signups are currently disabled in Supabase. Please enable "Allow new users to sign up" in your Supabase Dashboard.',
+          );
+          setError(disErr.message);
+          throw disErr;
+        }
+        setError(signUpError.message);
+        throw new Error(signUpError.message);
+      }
+
+      if (!data.user || (Array.isArray(data.user.identities) && data.user.identities.length === 0)) {
+        const existsErr = new Error('An account with this email already exists. Please sign in.');
+        setError(existsErr.message);
+        throw existsErr;
+      }
+
+      // 2. When email confirmation is enabled, Supabase returns user != null and session == null.
+      // This is a 100% successful signup!
+      if (!data.session) {
+        setError(null);
+        return { requiresEmailConfirmation: true };
+      }
+
+      // 3. If immediate session exists (e.g. email confirmation disabled), sync student
+      try {
+        const synced = await authApi.syncStudent({
+          accessToken: data.session.access_token,
+          providerSubjectId: data.user.id,
+          email: normalizedEmail,
+          fullName: payload.fullName.trim(),
+          institution: payload.institution,
+          studentIdNumber: payload.studentIdNumber,
+          academicDepartment: payload.academicDepartment,
+          enrollmentYear: payload.enrollmentYear,
+          phoneNumber: payload.phoneNumber,
+        });
+        setUser(synced.data.user);
+      } catch {
+        setUser(
+          createFallbackAuthUser(
+            data.user.id,
+            normalizedEmail,
+            payload.fullName.trim(),
+            payload.institution,
+          ),
+        );
+      }
+
+      setError(null);
+      return { requiresEmailConfirmation: false };
+    } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : 'Registration failed';
+      const lower = rawMsg.toLowerCase();
+      let userMsg = rawMsg;
+      if (lower.includes('failed to fetch') || lower.includes('network')) {
+        userMsg = 'Network error: Unable to reach authentication service. Please check your connection.';
+      }
+      setError(userMsg);
+      throw new Error(userMsg);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const signInWithOAuth = async (_provider: 'google' = 'google') => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const origin =
+        typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+      const redirectTo = `${origin}/auth/callback?next=/dashboard`;
+
+      const { data, error: oAuthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent',
+          },
+        },
+      });
+
+      if (oAuthError) {
+        throw oAuthError;
+      }
+
+      if (data?.url && typeof window !== 'undefined') {
+        window.location.href = data.url;
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to initiate Google sign in.';
       setError(msg);
       throw err;
     } finally {
@@ -51,14 +366,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const register = async (payload: RegisterRequest) => {
+  const changePassword = async (newPassword: string) => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await authApi.register(payload);
-      setUser(res.data.user);
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (updateError) {
+        throw updateError;
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Registration failed';
+      const msg = err instanceof Error ? err.message : 'Failed to update password.';
       setError(msg);
       throw err;
     } finally {
@@ -69,6 +389,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     setIsLoading(true);
     try {
+      await supabase.auth.signOut();
       await authApi.logout();
     } catch {
       // Best-effort logout
@@ -87,6 +408,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         logout,
+        signInWithOAuth,
+        changePassword,
         refreshUser,
       }}
     >

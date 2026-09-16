@@ -55,9 +55,18 @@ export default function ProfilePage() {
               </p>
             </div>
 
-            <Button variant="outline" size="sm" onClick={handleLogout}>
-              Sign Out
-            </Button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push('/change-password')}
+              >
+                Change Password
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleLogout}>
+                Sign Out
+              </Button>
+            </div>
           </header>
 
           {user && (

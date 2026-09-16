@@ -25,11 +25,19 @@ export function createDb(connectionString?: string): {
     throw new Error('DATABASE_URL is required to initialize the database connection');
   }
 
+  const isCloudOrSslRequired =
+    connStr.includes('supabase.co') ||
+    connStr.includes('pooler.supabase.com') ||
+    connStr.includes('sslmode=require') ||
+    config.NODE_ENV === 'production' ||
+    config.NODE_ENV === 'staging';
+
   const pool = new Pool({
     connectionString: connStr,
     max: 10,
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 10000,
+    ssl: isCloudOrSslRequired ? { rejectUnauthorized: false } : undefined,
   });
 
   const dialect = new PostgresDialect({
@@ -61,9 +69,13 @@ export async function closeDb(): Promise<void> {
   if (dbInstance) {
     await dbInstance.destroy();
     dbInstance = null;
-  }
-  if (poolInstance) {
-    await poolInstance.end();
+    poolInstance = null;
+  } else if (poolInstance) {
+    try {
+      await poolInstance.end();
+    } catch {
+      // Ignore if pool was already closed
+    }
     poolInstance = null;
   }
 }

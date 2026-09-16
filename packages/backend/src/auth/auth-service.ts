@@ -14,6 +14,17 @@ import { generateUuidV7, getDb } from '../db/client.js';
 import { IdentityProvider, AuthenticatedUser } from './types.js';
 import { EnvConfig } from '../config/index.js';
 
+export interface LinkingTicket {
+  id: string;
+  oauthProviderSubjectId: string;
+  campusEmail: string;
+  providerName?: string;
+  fullName?: string;
+  status: 'PENDING' | 'VERIFIED' | 'EXPIRED';
+  createdAt: number;
+  expiresAt: number;
+}
+
 export class AuthService {
   constructor(
     private customDb: Kysely<Database> | null | undefined,
@@ -33,10 +44,11 @@ export class AuthService {
 
     const allowedDomains = allowedDomainsStr
       .split(',')
-      .map((d) => d.trim().toLowerCase())
+      .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
       .filter(Boolean);
 
-    const emailDomain = email.split('@')[1]?.toLowerCase();
+    const parts = email.trim().toLowerCase().split('@');
+    const emailDomain = parts.length > 1 ? parts[parts.length - 1].trim() : '';
     if (!emailDomain) {
       throw new Error('Invalid email format');
     }
@@ -47,9 +59,214 @@ export class AuthService {
 
     if (!isAllowed) {
       throw new Error(
-        `Email domain '@${emailDomain}' is not authorized. Please use an official campus email address (${allowedDomains.join(', ')}).`,
+        `Email domain '@${emailDomain}' is not authorized. Please use an official campus email address (${allowedDomains.map((d) => `@${d}`).join(', ')}).`,
       );
     }
+  }
+
+  extractStudentDetailsFromEmail(email: string): {
+    rollNumber?: string;
+    department?: string;
+    enrollmentYear?: number;
+  } {
+    const localPart = email.split('@')[0].toUpperCase();
+
+    // Match Amrita pattern: e.g. AM.SC.U4CSE26044 or BL.EN.U4ECE23015
+    const amritaMatch = localPart.match(/^[A-Z]{2}\.[A-Z]{2}\.U\d([A-Z]{3,4})(\d{2})\d{3}$/i);
+    let department: string | undefined;
+    let enrollmentYear: number | undefined;
+
+    if (amritaMatch) {
+      department = amritaMatch[1].toUpperCase();
+      const yr = parseInt(amritaMatch[2], 10);
+      enrollmentYear = 2000 + yr;
+    } else {
+      const deptMatch = localPart.match(/(CSE|ECE|EEE|MECH|CIVIL|AIE|CYS|EAC|DSAI|BCA|MCA)/i);
+      if (deptMatch) {
+        department = deptMatch[0].toUpperCase();
+      }
+    }
+
+    return {
+      rollNumber: localPart,
+      department,
+      enrollmentYear,
+    };
+  }
+
+  private async updateStudentProfileIfProvided(
+    userId: string,
+    params: {
+      institution?: string;
+      academicDepartment?: string;
+      phoneNumber?: string;
+      fullName?: string;
+    },
+  ): Promise<void> {
+    const department = params.academicDepartment || params.institution;
+    if (department || params.phoneNumber) {
+      const updates: { academic_department?: string; phone_number?: string } = {};
+      if (department) updates.academic_department = department;
+      if (params.phoneNumber) updates.phone_number = params.phoneNumber;
+
+      await this.db
+        .updateTable('student_profiles')
+        .set(updates)
+        .where('user_id', '=', userId)
+        .execute();
+    }
+    if (params.fullName && params.fullName.trim()) {
+      await this.db
+        .updateTable('users')
+        .set({ full_name: params.fullName.trim() })
+        .where('id', '=', userId)
+        .where('full_name', '!=', params.fullName.trim())
+        .execute();
+    }
+  }
+
+  async provisionOrSyncStudent(params: {
+    providerSubjectId: string;
+    email: string;
+    fullName?: string;
+    institution?: string;
+    studentIdNumber?: string;
+    academicDepartment?: string;
+    enrollmentYear?: number;
+    phoneNumber?: string;
+  }): Promise<AuthenticatedUser> {
+    const normalizedEmail = params.email.toLowerCase().trim();
+    this.validateEmailDomain(normalizedEmail);
+
+    // 1. Check if identity mapping already exists
+    const authIdentity = await this.db
+      .selectFrom('auth_identities')
+      .where('provider_subject_id', '=', params.providerSubjectId)
+      .where('is_active', '=', true)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (authIdentity) {
+      if (params.institution || params.academicDepartment || params.phoneNumber || params.fullName) {
+        await this.updateStudentProfileIfProvided(authIdentity.user_id, params);
+      }
+      return this.getUserById(authIdentity.user_id, params.providerSubjectId);
+    }
+
+    // 2. Check if user with this email already exists
+    const existingUser = await this.db
+      .selectFrom('users')
+      .where('email', '=', normalizedEmail)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (existingUser) {
+      // Check if identity already exists before insert
+      const existingIdentity = await this.db
+        .selectFrom('auth_identities')
+        .where('user_id', '=', existingUser.id)
+        .where('provider_subject_id', '=', params.providerSubjectId)
+        .select('id')
+        .executeTakeFirst();
+
+      if (!existingIdentity) {
+        await this.db
+          .insertInto('auth_identities')
+          .values({
+            id: generateUuidV7(),
+            user_id: existingUser.id,
+            provider_name: this.idp.providerName,
+            provider_subject_id: params.providerSubjectId,
+            is_active: true,
+          })
+          .execute();
+      }
+
+      if (params.institution || params.academicDepartment || params.phoneNumber || params.fullName) {
+        await this.updateStudentProfileIfProvided(existingUser.id, params);
+      }
+
+      return this.getUserById(existingUser.id, params.providerSubjectId);
+    }
+
+    // 3. Provision new user strictly as STUDENT (prevents self-promotion)
+    const userId = generateUuidV7();
+    const authIdentityId = generateUuidV7();
+    const extracted = this.extractStudentDetailsFromEmail(normalizedEmail);
+
+    const baseRoll =
+      params.studentIdNumber || extracted.rollNumber || `STU-${Date.now().toString().slice(-6)}`;
+    let studentIdNumber = baseRoll;
+
+    const existingProfile = await this.db
+      .selectFrom('student_profiles')
+      .where('student_id_number', '=', studentIdNumber)
+      .select('user_id')
+      .executeTakeFirst();
+
+    if (existingProfile) {
+      studentIdNumber = `${baseRoll}-${Date.now().toString().slice(-4)}`;
+    }
+
+    const fullName = (params.fullName || normalizedEmail.split('@')[0]).trim();
+    const department =
+      params.academicDepartment || extracted.department || params.institution || null;
+    const enrollmentYear =
+      params.enrollmentYear || extracted.enrollmentYear || new Date().getFullYear();
+
+    await this.db.transaction().execute(async (trx) => {
+      await trx
+        .insertInto('users')
+        .values({
+          id: userId,
+          role: 'STUDENT',
+          email: normalizedEmail,
+          full_name: fullName,
+          is_active: true,
+        })
+        .execute();
+
+      await trx
+        .insertInto('auth_identities')
+        .values({
+          id: authIdentityId,
+          user_id: userId,
+          provider_name: this.idp.providerName,
+          provider_subject_id: params.providerSubjectId,
+          is_active: true,
+        })
+        .execute();
+
+      await trx
+        .insertInto('student_profiles')
+        .values({
+          user_id: userId,
+          student_id_number: studentIdNumber,
+          academic_department: department,
+          enrollment_year: enrollmentYear,
+          phone_number: params.phoneNumber || null,
+        })
+        .execute();
+
+      await trx
+        .insertInto('audit_logs')
+        .values({
+          id: generateUuidV7(),
+          actor_id: userId,
+          actor_role: 'STUDENT',
+          action_type: 'USER_REGISTERED',
+          entity_type: 'users',
+          entity_id: userId,
+          metadata_after: {
+            email: normalizedEmail,
+            role: 'STUDENT',
+            provider: this.idp.providerName,
+          },
+        })
+        .execute();
+    });
+
+    return this.getUserById(userId, params.providerSubjectId);
   }
 
   async registerStudent(request: RegisterRequest): Promise<AuthResponse> {
@@ -77,7 +294,26 @@ export class AuthService {
 
     const userId = generateUuidV7();
     const authIdentityId = generateUuidV7();
-    const studentIdNumber = request.studentIdNumber || `STU-${Date.now().toString().slice(-6)}`;
+    const extracted = this.extractStudentDetailsFromEmail(normalizedEmail);
+
+    const baseRoll =
+      request.studentIdNumber || extracted.rollNumber || `STU-${Date.now().toString().slice(-6)}`;
+    let studentIdNumber = baseRoll;
+
+    const existingProfile = await this.db
+      .selectFrom('student_profiles')
+      .where('student_id_number', '=', studentIdNumber)
+      .select('user_id')
+      .executeTakeFirst();
+
+    if (existingProfile) {
+      studentIdNumber = `${baseRoll}-${Date.now().toString().slice(-4)}`;
+    }
+
+    const academicDepartment =
+      request.academicDepartment || extracted.department || null;
+    const enrollmentYear =
+      request.enrollmentYear || extracted.enrollmentYear || new Date().getFullYear();
 
     // 4. Atomic PostgreSQL Transaction: Provision User, AuthIdentity, StudentProfile, AuditLog
     await this.db.transaction().execute(async (trx) => {
@@ -111,8 +347,8 @@ export class AuthService {
         .values({
           user_id: userId,
           student_id_number: studentIdNumber,
-          academic_department: request.academicDepartment || null,
-          enrollment_year: request.enrollmentYear || new Date().getFullYear(),
+          academic_department: academicDepartment,
+          enrollment_year: enrollmentYear,
           phone_number: request.phoneNumber || null,
         })
         .execute();
@@ -136,11 +372,27 @@ export class AuthService {
         .execute();
     });
 
-    // 5. Authenticate session via Identity Provider
-    const session = await this.idp.authenticate({
-      email: normalizedEmail,
-      password: request.password,
-    });
+    // 5. Authenticate session via Identity Provider (or return registration session)
+    let session: {
+      accessToken: string;
+      refreshToken?: string;
+      expiresInSeconds: number;
+      providerSubjectId: string;
+    } = {
+      accessToken: `token_${userId}`,
+      refreshToken: `refresh_${userId}`,
+      expiresInSeconds: 3600,
+      providerSubjectId: idpIdentity.providerSubjectId,
+    };
+
+    try {
+      session = await this.idp.authenticate({
+        email: normalizedEmail,
+        password: request.password,
+      });
+    } catch {
+      // If email confirmation is required by Supabase, keep registration session
+    }
 
     return {
       data: {
@@ -259,7 +511,41 @@ export class AuthService {
         .executeTakeFirst();
 
       if (!userByEmail) {
-        throw new Error('Authenticated identity does not correspond to an active OnCampus user');
+        return this.provisionOrSyncStudent({
+          providerSubjectId: identity.providerSubjectId,
+          email: identity.email,
+          fullName: identity.fullName,
+        });
+      }
+
+      const existingUserIdentity = await this.db
+        .selectFrom('auth_identities')
+        .where('user_id', '=', userByEmail.id)
+        .where('provider_name', '=', this.idp.providerName)
+        .select('id')
+        .executeTakeFirst();
+
+      if (existingUserIdentity) {
+        await this.db
+          .updateTable('auth_identities')
+          .set({
+            provider_subject_id: identity.providerSubjectId,
+            is_active: true,
+            updated_at: new Date(),
+          })
+          .where('id', '=', existingUserIdentity.id)
+          .execute();
+      } else {
+        await this.db
+          .insertInto('auth_identities')
+          .values({
+            id: generateUuidV7(),
+            user_id: userByEmail.id,
+            provider_name: this.idp.providerName,
+            provider_subject_id: identity.providerSubjectId,
+            is_active: true,
+          })
+          .execute();
       }
 
       return this.getUserById(userByEmail.id, identity.providerSubjectId);
@@ -407,5 +693,214 @@ export class AuthService {
 
   async verifyEmail(token: string): Promise<void> {
     await this.idp.verifyEmail(token);
+  }
+
+  isAllowedEmailDomain(email: string): boolean {
+    try {
+      this.validateEmailDomain(email);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async checkOAuthStatus(token: string): Promise<{
+    linked: boolean;
+    user?: AuthenticatedUser;
+    providerEmail?: string;
+    providerSubjectId?: string;
+    fullName?: string;
+  }> {
+    const identity = await this.idp.verifySession(token);
+
+    // 1. Check if identity mapping already exists in auth_identities
+    const authIdentity = await this.db
+      .selectFrom('auth_identities')
+      .where('provider_subject_id', '=', identity.providerSubjectId)
+      .where('is_active', '=', true)
+      .select(['user_id'])
+      .executeTakeFirst();
+
+    if (authIdentity) {
+      const user = await this.getUserById(authIdentity.user_id, identity.providerSubjectId);
+      return { linked: true, user };
+    }
+
+    // 2. If not in auth_identities, check if OAuth email itself is an authorized campus email
+    const normalizedEmail = identity.email.toLowerCase().trim();
+    if (this.isAllowedEmailDomain(normalizedEmail)) {
+      // Direct campus email OAuth login - auto link or provision
+      const user = await this.provisionOrSyncStudent({
+        providerSubjectId: identity.providerSubjectId,
+        email: normalizedEmail,
+        fullName: identity.fullName,
+      });
+      return { linked: true, user };
+    }
+
+    // 3. Unlinked personal OAuth login
+    return {
+      linked: false,
+      providerEmail: identity.email,
+      providerSubjectId: identity.providerSubjectId,
+      fullName: identity.fullName,
+    };
+  }
+
+  async linkCampusEmail(params: {
+    campusEmail: string;
+    oauthProviderSubjectId: string;
+    providerName?: string;
+    fullName?: string;
+  }): Promise<AuthenticatedUser> {
+    const normalizedEmail = params.campusEmail.toLowerCase().trim();
+    this.validateEmailDomain(normalizedEmail);
+
+    if (!params.oauthProviderSubjectId) {
+      throw new Error('OAuth provider identity is required');
+    }
+
+    // 1. Check if user with this campus email already exists
+    const existingUser = await this.db
+      .selectFrom('users')
+      .where('email', '=', normalizedEmail)
+      .selectAll()
+      .executeTakeFirst();
+
+    let targetUserId: string;
+
+    if (existingUser) {
+      targetUserId = existingUser.id;
+      if (params.fullName && params.fullName.trim()) {
+        await this.updateStudentProfileIfProvided(targetUserId, { fullName: params.fullName.trim() });
+      }
+    } else {
+      // Provision user and student_profile for this verified campus email
+      const newStudent = await this.provisionOrSyncStudent({
+        providerSubjectId: params.oauthProviderSubjectId,
+        email: normalizedEmail,
+        fullName: params.fullName,
+      });
+      targetUserId = newStudent.id;
+    }
+
+    // 2. Ensure auth_identities has provider_subject_id pointing to targetUserId
+    const existingIdentity = await this.db
+      .selectFrom('auth_identities')
+      .where('provider_subject_id', '=', params.oauthProviderSubjectId)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (existingIdentity) {
+      if (existingIdentity.user_id !== targetUserId) {
+        await this.db
+          .updateTable('auth_identities')
+          .set({
+            user_id: targetUserId,
+            is_active: true,
+            updated_at: new Date(),
+          })
+          .where('id', '=', existingIdentity.id)
+          .execute();
+      }
+    } else {
+      await this.db
+        .insertInto('auth_identities')
+        .values({
+          id: generateUuidV7(),
+          user_id: targetUserId,
+          provider_name: params.providerName || this.idp.providerName,
+          provider_subject_id: params.oauthProviderSubjectId,
+          is_active: true,
+        })
+        .execute();
+    }
+
+    return this.getUserById(targetUserId, params.oauthProviderSubjectId);
+  }
+
+  private linkingTickets = new Map<string, LinkingTicket>();
+
+  createLinkingTicket(params: {
+    campusEmail: string;
+    oauthProviderSubjectId: string;
+    providerName?: string;
+    fullName?: string;
+  }): LinkingTicket {
+    const normalizedEmail = params.campusEmail.toLowerCase().trim();
+    this.validateEmailDomain(normalizedEmail);
+
+    if (!params.oauthProviderSubjectId) {
+      throw new Error('OAuth provider identity is required');
+    }
+
+    const id = generateUuidV7();
+    const now = Date.now();
+    const ticket: LinkingTicket = {
+      id,
+      oauthProviderSubjectId: params.oauthProviderSubjectId,
+      campusEmail: normalizedEmail,
+      providerName: params.providerName,
+      fullName: params.fullName,
+      status: 'PENDING',
+      createdAt: now,
+      expiresAt: now + 15 * 60 * 1000,
+    };
+
+    this.linkingTickets.set(id, ticket);
+    return ticket;
+  }
+
+  getLinkingTicket(ticketId: string): LinkingTicket | null {
+    const ticket = this.linkingTickets.get(ticketId);
+    if (!ticket) return null;
+    if (ticket.status !== 'VERIFIED' && Date.now() > ticket.expiresAt) {
+      ticket.status = 'EXPIRED';
+    }
+    return ticket;
+  }
+
+  async verifyAndLinkTicket(params: {
+    ticketId: string;
+    token?: string;
+  }): Promise<{ ticket: LinkingTicket; user: AuthenticatedUser }> {
+    const ticket = this.getLinkingTicket(params.ticketId);
+    if (!ticket) {
+      throw new Error('Linking ticket not found');
+    }
+    if (ticket.status === 'EXPIRED') {
+      throw new Error('Linking ticket has expired. Please request a new verification link.');
+    }
+
+    if (ticket.status === 'VERIFIED') {
+      const existingUser = await this.db
+        .selectFrom('users')
+        .where('email', '=', ticket.campusEmail)
+        .select('id')
+        .executeTakeFirst();
+      if (existingUser) {
+        const user = await this.getUserById(existingUser.id, ticket.oauthProviderSubjectId);
+        return { ticket, user };
+      }
+    }
+
+    if (params.token) {
+      const idpUser = await this.idp.verifySession(params.token);
+      if (idpUser.email.toLowerCase().trim() !== ticket.campusEmail.toLowerCase().trim()) {
+        throw new Error('Session email does not match requested campus email');
+      }
+    }
+
+    const user = await this.linkCampusEmail({
+      campusEmail: ticket.campusEmail,
+      oauthProviderSubjectId: ticket.oauthProviderSubjectId,
+      providerName: ticket.providerName,
+      fullName: ticket.fullName,
+    });
+
+    ticket.status = 'VERIFIED';
+    this.linkingTickets.set(ticket.id, ticket);
+
+    return { ticket, user };
   }
 }

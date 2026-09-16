@@ -45,7 +45,8 @@ describe('Phase 2 Authentication & Authorization Engine', () => {
       LOG_LEVEL: 'fatal',
       DATABASE_URL: 'postgresql://test:test@localhost:5432/oncampus_test',
       AUTH_PROVIDER_TYPE: 'mock',
-      ALLOWED_CAMPUS_EMAIL_DOMAINS: 'campus.edu,student.campus.edu,staff.campus.edu',
+      ALLOWED_CAMPUS_EMAIL_DOMAINS:
+        'am.students.amrita.edu,students.amrita.edu,amrita.edu,campus.edu,student.campus.edu,staff.campus.edu',
     });
 
     app = await buildServer(config);
@@ -147,6 +148,45 @@ describe('Phase 2 Authentication & Authorization Engine', () => {
       expect(authIdentityInDb.provider_subject_id).toBeDefined();
     });
 
+    it('accepts registration with Amrita student email (am.sc.u4cse26044@am.students.amrita.edu)', async () => {
+      const payload = {
+        email: 'am.sc.u4cse26044@am.students.amrita.edu',
+        password: 'StrongPassword123!',
+        fullName: 'Amrita Student',
+        studentIdNumber: 'STU-AMRITA-26044',
+      };
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/register',
+        payload,
+      });
+
+      expect(response.statusCode).toBe(201);
+      const body = JSON.parse(response.body);
+      expect(body.data.user.email).toBe('am.sc.u4cse26044@am.students.amrita.edu');
+      expect(body.data.user.role).toBe('STUDENT');
+    });
+
+    it('accepts registration case-insensitively for Amrita student email', async () => {
+      const payload = {
+        email: 'AM.SC.U4CSE26099@AM.STUDENTS.AMRITA.EDU',
+        password: 'StrongPassword123!',
+        fullName: 'Amrita Student Uppercase',
+        studentIdNumber: 'STU-AMRITA-26099',
+      };
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/register',
+        payload,
+      });
+
+      expect(response.statusCode).toBe(201);
+      const body = JSON.parse(response.body);
+      expect(body.data.user.email).toBe('am.sc.u4cse26099@am.students.amrita.edu');
+    });
+
     it('rejects registration with an unauthorized non-campus email domain', async () => {
       const payload = {
         email: 'intruder@external-mail.com',
@@ -164,6 +204,35 @@ describe('Phase 2 Authentication & Authorization Engine', () => {
       const body = JSON.parse(response.body);
       expect(body.error.code).toBe('USER_EXISTS');
       expect(body.error.message).toContain('not authorized');
+    });
+
+    it('returns 500 with sanitized message when internal database/server failure occurs during registration', async () => {
+      const authService = (app as unknown as { authService: AuthService }).authService;
+      const originalRegister = authService.registerStudent.bind(authService);
+      authService.registerStudent = async () => {
+        throw new Error('DATABASE_URL is required to initialize the database connection');
+      };
+
+      try {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/api/v1/auth/register',
+          payload: {
+            email: 'student.failure@am.students.amrita.edu',
+            password: 'StrongPassword123!',
+            fullName: 'Test Student Failure',
+          },
+        });
+
+        expect(response.statusCode).toBe(500);
+        const body = JSON.parse(response.body);
+        expect(body.error.code).toBe('INTERNAL_SERVER_ERROR');
+        expect(body.error.message).toBe('Something went wrong. Please try again.');
+        expect(body.error.message).not.toContain('DATABASE_URL');
+        expect(body.error.message).not.toContain('database');
+      } finally {
+        authService.registerStudent = originalRegister;
+      }
     });
 
     it('rejects duplicate registration with an already registered email', async () => {
@@ -729,6 +798,65 @@ describe('Phase 2 Authentication & Authorization Engine', () => {
         expect(content).not.toContain('sessionStorage.getItem');
         expect(content).not.toContain('oncampus_token');
       }
+    });
+
+    it('7. creates linking ticket, checks status, and verifies ticket successfully', async () => {
+      const oauthSub = 'test-oauth-sub-' + Date.now();
+      const campusEmail = 'teststudent@am.students.amrita.edu';
+
+      // 1. Create linking ticket
+      const createRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/create-linking-ticket',
+        payload: {
+          oauthProviderSubjectId: oauthSub,
+          campusEmail,
+          providerName: 'google',
+          fullName: 'Test Student',
+        },
+      });
+
+      expect(createRes.statusCode).toBe(201);
+      const createData = JSON.parse(createRes.body).data;
+      expect(createData.ticketId).toBeDefined();
+      expect(createData.status).toBe('PENDING');
+      expect(createData.campusEmail).toBe(campusEmail);
+
+      const ticketId = createData.ticketId;
+
+      // 2. Check ticket status (should be PENDING)
+      const statusRes = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/linking-ticket-status?ticketId=${ticketId}`,
+      });
+
+      expect(statusRes.statusCode).toBe(200);
+      const statusData = JSON.parse(statusRes.body).data;
+      expect(statusData.status).toBe('PENDING');
+      expect(statusData.campusEmail).toBe(campusEmail);
+
+      // 3. Verify and link ticket
+      const verifyRes = await app.inject({
+        method: 'POST',
+        url: '/api/v1/auth/verify-and-link-ticket',
+        payload: {
+          ticketId,
+        },
+      });
+
+      expect(verifyRes.statusCode).toBe(200);
+      const verifyData = JSON.parse(verifyRes.body).data;
+      expect(verifyData.success).toBe(true);
+      expect(verifyData.ticket.status).toBe('VERIFIED');
+      expect(verifyData.user.email).toBe(campusEmail);
+
+      // 4. Status check now returns VERIFIED
+      const recheckStatus = await app.inject({
+        method: 'GET',
+        url: `/api/v1/auth/linking-ticket-status?ticketId=${ticketId}`,
+      });
+      expect(recheckStatus.statusCode).toBe(200);
+      expect(JSON.parse(recheckStatus.body).data.status).toBe('VERIFIED');
     });
   });
 });

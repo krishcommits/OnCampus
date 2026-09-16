@@ -17,7 +17,7 @@ export const EnvSchema = z.object({
   SUPABASE_JWT_SECRET: z.string().optional(),
   ALLOWED_CAMPUS_EMAIL_DOMAINS: z
     .string()
-    .default('campus.edu,student.campus.edu,staff.campus.edu'),
+    .default('am.students.amrita.edu,students.amrita.edu,amrita.edu'),
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;

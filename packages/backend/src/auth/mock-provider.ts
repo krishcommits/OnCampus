@@ -115,6 +115,19 @@ export class MockIdentityProvider implements IdentityProvider {
   }
 
   // Test helper
+  createMockToken(user: { email: string; providerSubjectId: string; fullName?: string }): string {
+    const normalizedEmail = user.email.toLowerCase().trim();
+    this.users.set(normalizedEmail, {
+      id: user.providerSubjectId,
+      email: normalizedEmail,
+      password: 'mock_password',
+      isEmailVerified: true,
+    });
+    const token = `mock_token_${user.providerSubjectId}`;
+    this.tokens.set(token, normalizedEmail);
+    return token;
+  }
+
   clear(): void {
     this.users.clear();
     this.tokens.clear();
