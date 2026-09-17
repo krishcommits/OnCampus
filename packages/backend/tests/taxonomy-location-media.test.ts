@@ -776,5 +776,54 @@ describe('Phase 4: Location Hierarchy, Taxonomy, and Media Foundation', () => {
       expect(res.statusCode).toBe(404);
       expect(JSON.parse(res.body).error.code).toBe('MEDIA_NOT_FOUND');
     });
+
+    it('allows student to access metadata of their own media', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/media/${uploadedMediaId}`,
+        headers: { Authorization: `Bearer ${studentToken}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body.data.id).toBe(uploadedMediaId);
+      expect(body.data.originalFileName).toBe('evidence.jpg');
+    });
+
+    it('denies student access to another user media metadata with 403 Forbidden', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/media/${uploadedMediaId}`,
+        headers: { Authorization: `Bearer ${otherStudentToken}` },
+      });
+
+      expect(res.statusCode).toBe(403);
+      const body = JSON.parse(res.body);
+      expect(body.error.code).toBe('FORBIDDEN');
+    });
+
+    it('allows admin to access metadata of any media', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/media/${uploadedMediaId}`,
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body.data.id).toBe(uploadedMediaId);
+    });
+
+    it('denies STAFF role access as an application authorization role on foreign media', async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/api/v1/media/${uploadedMediaId}`,
+        headers: { Authorization: `Bearer ${staffToken}` },
+      });
+
+      expect(res.statusCode).toBe(403);
+      const body = JSON.parse(res.body);
+      expect(body.error.code).toBe('FORBIDDEN');
+    });
   });
 });

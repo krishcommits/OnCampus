@@ -93,6 +93,18 @@ export class ReportService {
     user: AuthenticatedUser,
     reportId: string,
   ): Promise<Selectable<ReportsTable>> {
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reportId);
+    if (!isUuid) {
+      const err = new Error('Invalid report ID format (must be a valid UUID)') as Error & {
+        statusCode?: number;
+        code?: string;
+      };
+      err.statusCode = 400;
+      err.code = 'VALIDATION_ERROR';
+      throw err;
+    }
+
     const report = await this.db
       .selectFrom('reports')
       .where('id', '=', reportId)

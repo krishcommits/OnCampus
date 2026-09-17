@@ -1,4 +1,5 @@
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
 import { Kysely } from 'kysely';
 import { Database } from '../db/types.js';
 import { AuthMiddleware } from '../auth/middleware.js';
@@ -8,6 +9,10 @@ export interface NotificationRoutesOptions {
   authMiddleware: AuthMiddleware;
   db?: Kysely<Database>;
 }
+
+const UuidParamSchema = z.object({
+  id: z.string().uuid(),
+});
 
 export const studentNotificationRoutes: FastifyPluginAsync<NotificationRoutesOptions> = async (
   fastify: FastifyInstance,
@@ -66,7 +71,18 @@ export const studentNotificationRoutes: FastifyPluginAsync<NotificationRoutesOpt
     { preHandler: [authMiddleware.authenticate] },
     async (request, reply) => {
       const user = request.user!;
-      const { id } = request.params as { id: string };
+      const paramResult = UuidParamSchema.safeParse(request.params);
+      if (!paramResult.success) {
+        return reply.code(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid notification ID format (must be a valid UUID)',
+            details: paramResult.error.format(),
+            requestId: request.id,
+          },
+        });
+      }
+      const { id } = paramResult.data;
 
       try {
         await db

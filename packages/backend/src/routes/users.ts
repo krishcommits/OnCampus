@@ -181,9 +181,13 @@ export const userRoutes: FastifyPluginAsync<UserRoutesOptions> = async (
         return reply.code(200).send({ data: updated });
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Failed to update user role';
+        const code =
+          error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+            ? error.code
+            : 'ROLE_UPDATE_FAILED';
         return reply.code(400).send({
           error: {
-            code: 'ROLE_UPDATE_FAILED',
+            code,
             message,
             requestId: request.id,
           },

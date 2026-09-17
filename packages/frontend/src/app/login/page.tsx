@@ -48,8 +48,16 @@ export default function LoginPage() {
     if (user) {
       setError(null);
       const rawNext = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null;
-      const safeNext = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/dashboard';
-      router.replace(safeNext);
+      const defaultTarget = user.role === 'ADMIN' ? '/admin' : '/dashboard';
+      if (rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')) {
+        if (rawNext.startsWith('/admin') && user.role !== 'ADMIN') {
+          router.replace('/dashboard');
+        } else {
+          router.replace(rawNext);
+        }
+      } else {
+        router.replace(defaultTarget);
+      }
     }
   }, [user, router]);
 
@@ -87,11 +95,19 @@ export default function LoginPage() {
 
     setIsLoading(true);
     try {
-      await login({ email: trimmedEmail, password });
+      const authenticatedUser = await login({ email: trimmedEmail, password });
       setError(null);
       const rawNext = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('next') : null;
-      const safeNext = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/dashboard';
-      router.replace(safeNext);
+      const defaultTarget = authenticatedUser?.role === 'ADMIN' ? '/admin' : '/dashboard';
+      if (rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')) {
+        if (rawNext.startsWith('/admin') && authenticatedUser?.role !== 'ADMIN') {
+          router.replace('/dashboard');
+        } else {
+          router.replace(rawNext);
+        }
+      } else {
+        router.replace(defaultTarget);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Invalid email or password.';
       setError(msg);

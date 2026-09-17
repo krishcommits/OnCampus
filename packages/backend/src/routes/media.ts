@@ -102,6 +102,15 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (
 
       try {
         const media = await mediaService.getMediaById(paramResult.data.id);
+        if (media.uploaderId !== request.user!.id && request.user!.role !== 'ADMIN') {
+          return reply.code(403).send({
+            error: {
+              code: 'FORBIDDEN',
+              message: 'You do not have permission to view this media resource',
+              requestId: request.id,
+            },
+          });
+        }
         return reply.code(200).send({ data: media });
       } catch (error) {
         return reply.code(404).send({

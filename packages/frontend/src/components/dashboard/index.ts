@@ -7,4 +7,5 @@ export * from './dashboard-hero';
 export * from './recent-complaints-section';
 export * from './quick-actions-section';
 export * from './bottom-cta-banner';
+export * from './dashboard-lost-found-section';
 

@@ -381,6 +381,34 @@ export default function HomePage() {
               pointerEvents: 'none',
             }}
           >
+            {/* Campus Improvement Journey (3D Isometric Visual in central empty area) */}
+            <div
+              className="landing-campus-journey"
+              style={{
+                position: 'absolute',
+                top: '90px',
+                left: '-340px',
+                width: '518px',
+                maxWidth: 'none',
+                zIndex: 2,
+                pointerEvents: 'none',
+                userSelect: 'none',
+              }}
+            >
+              <Image
+                src="/landing/campus-journey.png"
+                alt="OnCampus improvement journey: Complaint filed, issue identified, maintenance, resolved, and a cleaner brighter campus"
+                width={1376}
+                height={768}
+                priority
+                style={{
+                  width: '100%',
+                  height: 'auto',
+                  display: 'block',
+                }}
+              />
+            </div>
+
             {/* Green Spark Accent Lines above the Wi-Fi card */}
             <div
               style={{
@@ -968,7 +996,38 @@ export default function HomePage() {
             right: calc((100vw - 1280px) / -2) !important;
           }
         }
+        @media (min-width: 1360px) {
+          .landing-campus-journey {
+            left: -340px !important;
+            width: 518px !important;
+            top: 90px !important;
+          }
+        }
+        @media (max-width: 1359px) and (min-width: 1200px) {
+          .landing-campus-journey {
+            left: -270px !important;
+            width: 460px !important;
+            top: 85px !important;
+          }
+        }
+        @media (max-width: 1199px) and (min-width: 1024px) {
+          .landing-campus-journey {
+            left: -150px !important;
+            width: 360px !important;
+            top: 90px !important;
+          }
+        }
+        @media (max-width: 1023px) and (min-width: 901px) {
+          .landing-campus-journey {
+            left: -100px !important;
+            width: 310px !important;
+            top: 95px !important;
+          }
+        }
         @media (max-width: 900px) {
+          .landing-campus-journey {
+            display: none !important;
+          }
           .landing-desktop-nav {
             display: none !important;
           }

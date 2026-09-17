@@ -12,7 +12,7 @@ import { taxonomyRoutes } from './routes/taxonomy.js';
 import { mediaRoutes } from './routes/media.js';
 import { reportRoutes } from './routes/reports.js';
 import { staffReportRoutes } from './routes/staff-reports.js';
-import { adminReportRoutes } from './routes/admin-reports.js';
+import { adminRoutes } from './routes/admin.js';
 import { noticeRoutes } from './routes/notices.js';
 import { studentNotificationRoutes } from './routes/student-notifications.js';
 import { lostFoundRoutes } from './routes/lost-found.js';
@@ -140,9 +140,10 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
     reportService,
     authMiddleware,
   });
-  await app.register(adminReportRoutes, {
+  await app.register(adminRoutes, {
     prefix: '/api/v1',
     reportService,
+    userService,
     authMiddleware,
   });
   await app.register(noticeRoutes, {

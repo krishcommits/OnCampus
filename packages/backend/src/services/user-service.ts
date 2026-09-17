@@ -196,6 +196,23 @@ export class UserService {
       throw new Error('Target user not found');
     }
 
+    // Prevent demoting the last active administrator
+    if (user.role === 'ADMIN' && input.role !== 'ADMIN') {
+      const adminCount = await this.db
+        .selectFrom('users')
+        .where('role', '=', 'ADMIN')
+        .where('is_active', '=', true)
+        .select(sql<number>`count(*)`.as('count'))
+        .executeTakeFirst();
+
+      if (Number(adminCount?.count || 0) <= 1) {
+        const error = Object.assign(new Error('Cannot demote the last remaining active Administrator'), {
+          code: 'LAST_ADMIN_DEMOTION_FORBIDDEN',
+        });
+        throw error;
+      }
+    }
+
     // Validate all referenced departments
     const deptIds = new Set<string>();
     if (input.departmentMemberships) {

@@ -49,6 +49,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     // Protected routes requiring active session
     const isProtectedRoute =
       request.nextUrl.pathname.startsWith('/dashboard') ||
+      request.nextUrl.pathname.startsWith('/admin') ||
       request.nextUrl.pathname.startsWith('/change-password') ||
       request.nextUrl.pathname.startsWith('/profile') ||
       request.nextUrl.pathname.startsWith('/reports') ||
@@ -65,24 +66,40 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
       return NextResponse.redirect(loginUrl);
     }
 
-    // Authenticated users whose campus email is NOT verified attempting to access protected routes
-    if (user && isProtectedRoute && !isCampusVerified) {
+    const userRole = request.cookies.get('oncampus_user_role')?.value;
+
+    // Strict role protection: verified STUDENT cannot access /admin
+    if (user && request.nextUrl.pathname.startsWith('/admin')) {
+      if (userRole === 'STUDENT') {
+        const dashboardUrl = request.nextUrl.clone();
+        dashboardUrl.pathname = '/dashboard';
+        return NextResponse.redirect(dashboardUrl);
+      }
+    }
+
+    // Authenticated users whose campus email is NOT verified attempting to access student protected routes
+    if (user && isProtectedRoute && !isCampusVerified && !request.nextUrl.pathname.startsWith('/admin')) {
       const verifyUrl = request.nextUrl.clone();
       verifyUrl.pathname = '/verify-student-email';
       return NextResponse.redirect(verifyUrl);
     }
 
-    // Authenticated and verified users visiting /login, /signup, or /verify-student-email go directly to /dashboard
+    // Authenticated users visiting /login, /signup, or /verify-student-email redirect by role
     if (
       user &&
-      isCampusVerified &&
       (request.nextUrl.pathname === '/login' ||
         request.nextUrl.pathname === '/signup' ||
         request.nextUrl.pathname === '/verify-student-email')
     ) {
-      const dashboardUrl = request.nextUrl.clone();
-      dashboardUrl.pathname = '/dashboard';
-      return NextResponse.redirect(dashboardUrl);
+      if (userRole === 'ADMIN') {
+        const adminUrl = request.nextUrl.clone();
+        adminUrl.pathname = '/admin';
+        return NextResponse.redirect(adminUrl);
+      } else if (isCampusVerified) {
+        const dashboardUrl = request.nextUrl.clone();
+        dashboardUrl.pathname = '/dashboard';
+        return NextResponse.redirect(dashboardUrl);
+      }
     }
 
     // Unauthenticated users visiting /verify-student-email go to /login
@@ -95,6 +112,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     console.error('Next.js Supabase middleware session check error:', error);
     const isProtectedRoute =
       request.nextUrl.pathname.startsWith('/dashboard') ||
+      request.nextUrl.pathname.startsWith('/admin') ||
       request.nextUrl.pathname.startsWith('/change-password') ||
       request.nextUrl.pathname.startsWith('/profile') ||
       request.nextUrl.pathname.startsWith('/reports');

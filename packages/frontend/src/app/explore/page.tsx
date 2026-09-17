@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { AuthGuard } from '../../components/auth-guard';
 import { AppShell } from '../../components/shell/app-shell';
 import { locationsApi, lostFoundApi, LostFoundItem } from '../../lib/api-client';
@@ -39,15 +40,19 @@ const CAMPUS_SERVICES = [
   },
 ];
 
-export default function ExplorePage() {
-  const [activeTab, setActiveTab] = useState<'locations' | 'services' | 'lostfound'>('locations');
+function ExploreContent() {
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'lostfound' ? 'lostfound' : searchParams.get('tab') === 'services' ? 'services' : 'locations';
+  const initialActionNew = searchParams.get('action') === 'new';
+
+  const [activeTab, setActiveTab] = useState<'locations' | 'services' | 'lostfound'>(initialTab);
   const [buildings, setBuildings] = useState<Array<{ id: string; name: string; code: string | null }>>([]);
   const [lostFoundItems, setLostFoundItems] = useState<LostFoundItem[]>([]);
   const [lostFoundFilter, setLostFoundFilter] = useState<'ALL' | 'LOST' | 'FOUND'>('ALL');
   const [isLoadingLostFound, setIsLoadingLostFound] = useState(false);
 
   // Lost & Found Modal state
-  const [showPostModal, setShowPostModal] = useState(false);
+  const [showPostModal, setShowPostModal] = useState(initialActionNew);
   const [postType, setPostType] = useState<'LOST' | 'FOUND'>('LOST');
   const [postTitle, setPostTitle] = useState('');
   const [postDesc, setPostDesc] = useState('');
@@ -670,5 +675,13 @@ export default function ExplorePage() {
         </div>
       </AppShell>
     </AuthGuard>
+  );
+}
+
+export default function ExplorePage() {
+  return (
+    <Suspense fallback={<div style={{ padding: '2rem', textAlign: 'center', color: '#6b7280' }}>Loading campus exploration...</div>}>
+      <ExploreContent />
+    </Suspense>
   );
 }

@@ -133,6 +133,14 @@ export const reportRoutes: FastifyPluginAsync<ReportRoutesOptions> = async (
         return reply.code(200).send({ data: report });
       } catch (err: unknown) {
         const error = err as RouteError;
+        if (error.statusCode === 400 || error.code === 'VALIDATION_ERROR') {
+          return reply.code(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: error.message,
+            },
+          });
+        }
         if (error.statusCode === 404 || error.code === 'REPORT_NOT_FOUND') {
           return reply.code(404).send({
             error: {
@@ -166,6 +174,14 @@ export const reportRoutes: FastifyPluginAsync<ReportRoutesOptions> = async (
         return reply.code(200).send({ data: timeline });
       } catch (err: unknown) {
         const error = err as RouteError;
+        if (error.statusCode === 400 || error.code === 'VALIDATION_ERROR') {
+          return reply.code(400).send({
+            error: {
+              code: 'VALIDATION_ERROR',
+              message: error.message,
+            },
+          });
+        }
         if (error.statusCode === 404 || error.code === 'REPORT_NOT_FOUND') {
           return reply.code(404).send({
             error: {

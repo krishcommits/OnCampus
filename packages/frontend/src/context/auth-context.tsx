@@ -17,7 +17,7 @@ interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
   error: string | null;
-  login: (credentials: LoginRequest) => Promise<void>;
+  login: (credentials: LoginRequest) => Promise<AuthUser>;
   register: (payload: RegisterPayload) => Promise<RegisterResult>;
   logout: () => Promise<void>;
   signInWithOAuth: (provider?: 'google') => Promise<void>;
@@ -100,6 +100,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      // 1. Try to retrieve existing OnCampus profile first using the access token
+      try {
+        const res = await authApi.getMe(session.access_token);
+        if (res.data?.user) {
+          setUser(res.data.user);
+          if (typeof document !== 'undefined') {
+            document.cookie = `oncampus_user_role=${res.data.user.role}; Path=/; SameSite=Lax`;
+          }
+          return;
+        }
+      } catch {
+        // Fall through to domain/linking verification if profile does not yet exist
+      }
+
       // Check if user has an authorized campus email or is campus verified
       const userEmail = session.user.email?.toLowerCase().trim() || '';
       const isAmritaDomain =
@@ -108,12 +122,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         userEmail === 'amrita.edu';
       const isCampusVerified = isAmritaDomain || session.user.user_metadata?.campus_verified === true;
 
-      // 1. If not campus verified, check if already linked in backend
+      // 2. If not campus verified, check if already linked in backend
       if (!isCampusVerified) {
         try {
           const statusRes = await authApi.checkOAuthStatus(session.access_token);
           if (statusRes.data.linked && statusRes.data.user) {
             setUser(statusRes.data.user);
+            if (typeof document !== 'undefined') {
+              document.cookie = `oncampus_user_role=${statusRes.data.user.role}; Path=/; SameSite=Lax`;
+            }
             return;
           }
         } catch {
@@ -124,10 +141,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // 2. Campus verified user: retrieve OnCampus profile using the access token
+      // 3. Campus verified user: retrieve OnCampus profile using the access token
       try {
         const res = await authApi.getMe(session.access_token);
         setUser(res.data.user);
+        if (typeof document !== 'undefined' && res.data.user) {
+          document.cookie = `oncampus_user_role=${res.data.user.role}; Path=/; SameSite=Lax`;
+        }
       } catch {
         // Auto-sync or fallback to Supabase session metadata
         const { data: userData } = await supabase.auth.getUser();
@@ -219,23 +239,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setError(null);
 
       // Attempt to fetch or sync profile from OnCampus backend
+      let authenticatedUser: AuthUser;
       try {
         const res = await authApi.getMe(data.session.access_token);
-        setUser(res.data.user);
+        authenticatedUser = res.data.user;
+        setUser(authenticatedUser);
       } catch {
         // If backend is momentarily offline or profile not yet indexed,
         // DO NOT report invalid credentials! The Supabase session is 100% valid.
         const sbUser = data.session.user;
         const meta = (sbUser.user_metadata || {}) as Record<string, string>;
-        setUser(
-          createFallbackAuthUser(
-            sbUser.id,
-            sbUser.email || normalizedEmail,
-            meta.full_name || meta.name || normalizedEmail.split('@')[0],
-            meta.institution,
-          ),
+        authenticatedUser = createFallbackAuthUser(
+          sbUser.id,
+          sbUser.email || normalizedEmail,
+          meta.full_name || meta.name || normalizedEmail.split('@')[0],
+          meta.institution,
         );
+        setUser(authenticatedUser);
       }
+
+      if (typeof document !== 'undefined' && authenticatedUser) {
+        document.cookie = `oncampus_user_role=${authenticatedUser.role}; Path=/; SameSite=Lax`;
+      }
+      return authenticatedUser;
     } catch (err) {
       const raw = err instanceof Error ? err.message : 'Authentication failed.';
       const lower = raw.toLowerCase();
@@ -413,6 +439,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     setIsLoading(true);
     try {
+      if (typeof document !== 'undefined') {
+        document.cookie = 'oncampus_user_role=; Path=/; Max-Age=0; SameSite=Lax';
+      }
       await supabase.auth.signOut();
       await authApi.logout();
     } catch {

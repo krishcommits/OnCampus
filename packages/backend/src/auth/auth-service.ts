@@ -680,7 +680,14 @@ export class AuthService {
   }
 
   async logout(token: string): Promise<void> {
-    await this.idp.revokeSession(token);
+    if (token === 'dev_preview_token') {
+      return;
+    }
+    try {
+      await this.idp.revokeSession(token);
+    } catch {
+      // Best-effort session revocation
+    }
   }
 
   async requestPasswordReset(email: string): Promise<void> {
@@ -726,8 +733,50 @@ export class AuthService {
       return { linked: true, user };
     }
 
-    // 2. If not in auth_identities, check if OAuth email itself is an authorized campus email
+    // 2. Check if user is already registered or pre-provisioned in users table (e.g. pre-provisioned ADMIN)
     const normalizedEmail = identity.email.toLowerCase().trim();
+    const existingUser = await this.db
+      .selectFrom('users')
+      .where('email', '=', normalizedEmail)
+      .select(['id', 'role'])
+      .executeTakeFirst();
+
+    if (existingUser) {
+      const existingIdentity = await this.db
+        .selectFrom('auth_identities')
+        .where('user_id', '=', existingUser.id)
+        .where('provider_name', '=', this.idp.providerName)
+        .select('id')
+        .executeTakeFirst();
+
+      if (existingIdentity) {
+        await this.db
+          .updateTable('auth_identities')
+          .set({
+            provider_subject_id: identity.providerSubjectId,
+            is_active: true,
+            updated_at: new Date(),
+          })
+          .where('id', '=', existingIdentity.id)
+          .execute();
+      } else {
+        await this.db
+          .insertInto('auth_identities')
+          .values({
+            id: generateUuidV7(),
+            user_id: existingUser.id,
+            provider_name: this.idp.providerName,
+            provider_subject_id: identity.providerSubjectId,
+            is_active: true,
+          })
+          .execute();
+      }
+
+      const user = await this.getUserById(existingUser.id, identity.providerSubjectId);
+      return { linked: true, user };
+    }
+
+    // 3. If not in users, check if OAuth email itself is an authorized campus email
     if (this.isAllowedEmailDomain(normalizedEmail)) {
       // Direct campus email OAuth login - auto link or provision
       const user = await this.provisionOrSyncStudent({

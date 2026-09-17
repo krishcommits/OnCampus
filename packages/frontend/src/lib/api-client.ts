@@ -427,3 +427,306 @@ export const lostFoundApi = {
   },
 };
 
+export interface AdminOverviewMetrics {
+  totalComplaints: number;
+  totalChangePct: number;
+  resolved: number;
+  resolvedChangePct: number;
+  inProgress: number;
+  inProgressChangePct: number;
+  pending: number;
+  pendingChangePct: number;
+  activeNotices: number;
+  openLostFound: number;
+}
+
+export interface AdminOverviewStats {
+  metrics: AdminOverviewMetrics;
+  statusDistribution: {
+    resolved: { count: number; percentage: number };
+    inProgress: { count: number; percentage: number };
+    pending: { count: number; percentage: number };
+  };
+  chartData: Array<{ date: string; label: string; count: number }>;
+  recentComplaints: AdminComplaintItem[];
+}
+
+export interface AdminComplaintItem {
+  id: string;
+  displayId: string;
+  trackingNumber: string;
+  title: string;
+  description: string;
+  location: string;
+  category: string;
+  priority: string;
+  status: string;
+  reportedOn: string;
+  createdAt: string;
+  resolvedAt: string | null;
+  reporter?: {
+    id: string;
+    fullName: string;
+    email: string;
+  };
+}
+
+export interface AdminComplaintDetail extends AdminComplaintItem {
+  acknowledgedAt?: string | null;
+  closedAt?: string | null;
+  reporterEmail?: string;
+  studentIdNumber?: string | null;
+  department?: string | null;
+  media: Array<{
+    id: string;
+    originalFileName: string;
+    mimeType: string;
+    fileSizeBytes: number;
+    storageKey: string;
+  }>;
+  timeline: Array<{
+    id: string;
+    fromStatus: string | null;
+    toStatus: string;
+    actorRole: string | null;
+    transitionReason: string | null;
+    createdAt: string;
+  }>;
+  progressNotes: Array<{
+    id: string;
+    content: string;
+    authorRole: string;
+    createdAt: string;
+  }>;
+}
+
+export interface AdminAnalytics {
+  totalComplaints: number;
+  avgResolutionHours: number;
+  byCategory: Array<{ name: string; count: number; percentage: number }>;
+  byStatus: Array<{ status: string; count: number; percentage: number }>;
+  byPriority: Array<{ priority: string; count: number; percentage: number }>;
+  byLocation: Array<{ building: string; count: number; percentage: number }>;
+}
+
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  fullName: string;
+  role: 'STUDENT' | 'ADMIN';
+  isActive: boolean;
+  studentIdNumber: string | null;
+  academicDepartment: string | null;
+  createdAt: string;
+}
+
+export interface AdminNoticeItem {
+  id: string;
+  title: string;
+  content: string;
+  priority: 'NORMAL' | 'URGENT' | 'EMERGENCY';
+  targetAudience: string;
+  isPinned: boolean;
+  isActive: boolean;
+  authorName: string;
+  publishedAt: string;
+  createdAt: string;
+}
+
+export interface AdminLostFoundItem {
+  id: string;
+  itemType: 'LOST' | 'FOUND';
+  title: string;
+  description: string;
+  location: string;
+  contactInfo: string | null;
+  status: string;
+  reporterName: string;
+  reporterEmail: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export const adminApi = {
+  async getOverviewStats(): Promise<{ data: AdminOverviewStats }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/stats/overview`, {
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
+  async getAnalytics(): Promise<{ data: AdminAnalytics }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/stats/analytics`, {
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
+  async getReports(params?: {
+    status?: string;
+    category?: string;
+    priority?: string;
+    search?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<{
+    data: AdminComplaintItem[];
+    pagination: { page: number; pageSize: number; total: number; totalPages: number };
+  }> {
+    const headers = await getClientAuthHeaders();
+    const query = new URLSearchParams();
+    if (params?.status) query.set('status', params.status);
+    if (params?.category) query.set('category', params.category);
+    if (params?.priority) query.set('priority', params.priority);
+    if (params?.search) query.set('search', params.search);
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.pageSize) query.set('pageSize', String(params.pageSize));
+
+    const qs = query.toString();
+    const res = await fetch(`${API_BASE}/api/v1/admin/reports${qs ? `?${qs}` : ''}`, {
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
+  async getReportDetails(id: string): Promise<{ data: AdminComplaintDetail }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/reports/${id}`, {
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
+  async updateReportStatus(
+    id: string,
+    payload: { status: string; notes?: string },
+  ): Promise<{ data: { id: string; previousStatus: string; currentStatus: string; updatedAt: string } }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/reports/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(res);
+  },
+
+  async getUsers(params?: { search?: string; role?: string }): Promise<{ data: AdminUserItem[] }> {
+    const headers = await getClientAuthHeaders();
+    const query = new URLSearchParams();
+    if (params?.search) query.set('search', params.search);
+    if (params?.role) query.set('role', params.role);
+    const qs = query.toString();
+    const res = await fetch(`${API_BASE}/api/v1/admin/users${qs ? `?${qs}` : ''}`, {
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
+  async updateUserRole(
+    id: string,
+    role: 'STUDENT' | 'ADMIN',
+  ): Promise<{ data: { id: string; role: string; message: string } }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/users/${id}/role`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      credentials: 'include',
+      body: JSON.stringify({ role }),
+    });
+    return handleResponse(res);
+  },
+
+  async getNotices(): Promise<{ data: AdminNoticeItem[] }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/notices`, {
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
+  async createNotice(payload: {
+    title: string;
+    content: string;
+    priority?: 'NORMAL' | 'URGENT' | 'EMERGENCY';
+    targetAudience?: 'ALL' | 'STUDENTS_ONLY' | 'STAFF_ONLY';
+    isPinned?: boolean;
+  }): Promise<{ data: AdminNoticeItem }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/notices`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(res);
+  },
+
+  async updateNotice(
+    id: string,
+    payload: {
+      title?: string;
+      content?: string;
+      priority?: 'NORMAL' | 'URGENT' | 'EMERGENCY';
+      targetAudience?: 'ALL' | 'STUDENTS_ONLY' | 'STAFF_ONLY';
+      isPinned?: boolean;
+      isActive?: boolean;
+    },
+  ): Promise<{ data: { id: string; message: string } }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/notices/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      credentials: 'include',
+      body: JSON.stringify(payload),
+    });
+    return handleResponse(res);
+  },
+
+  async deleteNotice(id: string): Promise<{ data: { success: boolean; message: string } }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/notices/${id}`, {
+      method: 'DELETE',
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
+  async getLostFound(params?: {
+    type?: 'LOST' | 'FOUND';
+    status?: string;
+    search?: string;
+  }): Promise<{ data: AdminLostFoundItem[] }> {
+    const headers = await getClientAuthHeaders();
+    const query = new URLSearchParams();
+    if (params?.type) query.set('type', params.type);
+    if (params?.status) query.set('status', params.status);
+    if (params?.search) query.set('search', params.search);
+    const qs = query.toString();
+    const res = await fetch(`${API_BASE}/api/v1/admin/lost-found${qs ? `?${qs}` : ''}`, {
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
+  async resolveLostFound(id: string): Promise<{ data: { id: string; status: string; message: string } }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/lost-found/${id}/resolve`, {
+      method: 'PATCH',
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+};
+

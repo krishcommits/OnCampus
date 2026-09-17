@@ -8,10 +8,12 @@ import {
   DashboardHero,
   RecentComplaintsSection,
   QuickActionsSection,
+  DashboardLostFoundSection,
   BottomCtaBanner,
   ReportMetrics,
 } from '../../components/dashboard';
 import { reportApi } from '../../lib/report-client';
+import { lostFoundApi, LostFoundItem } from '../../lib/api-client';
 import { ReportDetail } from '@oncampus/shared';
 import { ClockIcon } from '../../components/ui/icons';
 
@@ -20,6 +22,10 @@ export default function DashboardPage() {
   const [reports, setReports] = useState<ReportDetail[]>([]);
   const [isLoadingReports, setIsLoadingReports] = useState(true);
   const [reportError, setReportError] = useState<string | null>(null);
+
+  // Lost & Found items state
+  const [lostFoundItems, setLostFoundItems] = useState<LostFoundItem[]>([]);
+  const [isLoadingLostFound, setIsLoadingLostFound] = useState(true);
 
   const fetchReports = useCallback(async () => {
     setIsLoadingReports(true);
@@ -35,9 +41,22 @@ export default function DashboardPage() {
     }
   }, []);
 
+  const fetchLostFound = useCallback(async () => {
+    setIsLoadingLostFound(true);
+    try {
+      const res = await lostFoundApi.getItems();
+      setLostFoundItems(res.data || []);
+    } catch (err) {
+      console.warn('Failed to load dashboard lost and found:', err);
+    } finally {
+      setIsLoadingLostFound(false);
+    }
+  }, []);
+
   useEffect(() => {
     fetchReports();
-  }, [fetchReports]);
+    fetchLostFound();
+  }, [fetchReports, fetchLostFound]);
 
   const metrics: ReportMetrics = useMemo(() => {
     const activeStatuses = [
@@ -149,6 +168,13 @@ export default function DashboardPage() {
 
           {/* Quick Actions (4 Cards) */}
           <QuickActionsSection />
+
+          {/* Campus Lost & Found Section */}
+          <DashboardLostFoundSection
+            items={lostFoundItems}
+            isLoading={isLoadingLostFound}
+            onItemResolved={fetchLostFound}
+          />
 
           {/* Bottom Community CTA Banner */}
           <BottomCtaBanner />

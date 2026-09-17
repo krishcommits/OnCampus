@@ -18,6 +18,10 @@ const CreateLostFoundSchema = z.object({
   contactInfo: z.string().max(200).optional(),
 });
 
+const UuidParamSchema = z.object({
+  id: z.string().uuid(),
+});
+
 export const lostFoundRoutes: FastifyPluginAsync<LostFoundRoutesOptions> = async (
   fastify: FastifyInstance,
   opts: LostFoundRoutesOptions,
@@ -117,6 +121,21 @@ export const lostFoundRoutes: FastifyPluginAsync<LostFoundRoutesOptions> = async
           })
           .execute();
 
+        // Create in-app confirmation notification for reporter
+        const notifId = generateUuidV7();
+        await db
+          .insertInto('notifications')
+          .values({
+            id: notifId,
+            recipient_id: user.id,
+            event_type: parsed.data.itemType === 'LOST' ? 'LOST_ITEM_POSTED' : 'FOUND_ITEM_POSTED',
+            title: `${parsed.data.itemType === 'LOST' ? 'Lost' : 'Found'} Item Posted`,
+            body: `Your ${parsed.data.itemType.toLowerCase()} item "${parsed.data.title}" has been posted successfully.`,
+            action_url: '/explore',
+            is_read: false,
+          })
+          .execute();
+
         return reply.code(201).send({
           data: {
             id,
@@ -147,7 +166,18 @@ export const lostFoundRoutes: FastifyPluginAsync<LostFoundRoutesOptions> = async
     { preHandler: [authMiddleware.authenticate] },
     async (request, reply) => {
       const user = request.user!;
-      const { id } = request.params as { id: string };
+      const paramResult = UuidParamSchema.safeParse(request.params);
+      if (!paramResult.success) {
+        return reply.code(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid item ID format (must be a valid UUID)',
+            details: paramResult.error.format(),
+            requestId: request.id,
+          },
+        });
+      }
+      const { id } = paramResult.data;
 
       try {
         const item = await db
@@ -183,6 +213,21 @@ export const lostFoundRoutes: FastifyPluginAsync<LostFoundRoutesOptions> = async
             resolved_at: new Date(),
           })
           .where('id', '=', id)
+          .execute();
+
+        // Create in-app notification for resolution
+        const notifId = generateUuidV7();
+        await db
+          .insertInto('notifications')
+          .values({
+            id: notifId,
+            recipient_id: item.reporter_id,
+            event_type: 'LOST_FOUND_RESOLVED',
+            title: 'Lost & Found Resolved',
+            body: `Your post "${item.title}" has been marked as claimed/resolved.`,
+            action_url: '/explore',
+            is_read: false,
+          })
           .execute();
 
         return reply.code(200).send({ data: { success: true } });

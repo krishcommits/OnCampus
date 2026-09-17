@@ -13,7 +13,8 @@
     "test": "vitest run",
     "db:migrate": "tsx src/db/cli.ts migrate",
     "db:migrate:down": "tsx src/db/cli.ts rollback",
-    "db:seed": "tsx src/db/cli.ts seed"
+    "db:seed": "tsx src/db/cli.ts seed",
+    "db:set-admin": "tsx src/db/cli.ts set-admin"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.2",
