@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '../../lib/supabase/client';
 import { authApi } from '../../lib/api-client';
+import { safeAuthBack } from '../../lib/utils';
 
 export default function VerifyStudentEmailPage() {
   const router = useRouter();
@@ -220,8 +221,8 @@ export default function VerifyStudentEmailPage() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
           <button
             type="button"
-            onClick={handleSignOut}
-            aria-label="Back to sign in"
+            onClick={() => safeAuthBack(router, '/')}
+            aria-label="Go back"
             style={{
               width: '36px',
               height: '36px',

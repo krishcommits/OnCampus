@@ -123,4 +123,79 @@ export const mediaRoutes: FastifyPluginAsync<MediaRoutesOptions> = async (
       }
     },
   );
+
+  // 4. Upload media directly (supports base64 image data)
+  fastify.post(
+    '/media/upload',
+    { preHandler: [authMiddleware.authenticate] },
+    async (request, reply) => {
+      const UploadSchema = z.object({
+        fileName: z.string().min(1).max(255),
+        mimeType: z.enum(['image/jpeg', 'image/png']),
+        fileSizeBytes: z.number().int().positive().max(10 * 1024 * 1024),
+        data: z.string().min(1),
+      });
+
+      const parseResult = UploadSchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply.code(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid media upload payload',
+            details: parseResult.error.format(),
+            requestId: request.id,
+          },
+        });
+      }
+
+      try {
+        const result = await mediaService.uploadMediaDirect(request.user!.id, parseResult.data);
+        return reply.code(201).send({ data: result });
+      } catch (error) {
+        return reply.code(400).send({
+          error: {
+            code: 'MEDIA_UPLOAD_ERROR',
+            message: error instanceof Error ? error.message : 'Failed to upload media',
+            requestId: request.id,
+          },
+        });
+      }
+    },
+  );
+
+  // 5. Get authorized media content (streams/serves image file)
+  fastify.get(
+    '/media/:id/content',
+    { preHandler: [authMiddleware.authenticate] },
+    async (request, reply) => {
+      const paramResult = UuidParamSchema.safeParse(request.params);
+      if (!paramResult.success) {
+        return reply.code(400).send({
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Invalid media ID',
+            requestId: request.id,
+          },
+        });
+      }
+
+      try {
+        const { data, contentType } = await mediaService.getMediaContent(
+          request.user!,
+          paramResult.data.id,
+        );
+        return reply.type(contentType).send(data);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Media access denied';
+        const isNotFound = message.includes('not found');
+        return reply.code(isNotFound ? 404 : 403).send({
+          error: {
+            code: isNotFound ? 'MEDIA_NOT_FOUND' : 'FORBIDDEN',
+            message,
+            requestId: request.id,
+          },
+        });
+      }
+    },
+  );
 };

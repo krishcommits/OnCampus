@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { adminApi, AdminComplaintItem, AdminComplaintDetail } from '../../lib/api-client';
 import { LoadingState } from '../ui/loading-state';
 import { ErrorState } from '../ui/error-state';
+import { AuthenticatedImage } from '../ui/authenticated-image';
 
 interface ComplaintsManagementProps {
   initialSearch?: string;
@@ -537,22 +538,48 @@ export function ComplaintsManagement({ initialSearch = '' }: ComplaintsManagemen
                     <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.875rem', fontWeight: 600, color: '#334155' }}>
                       Attachments ({detailData.media.length})
                     </h4>
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                      {detailData.media.map((m) => (
-                        <div
-                          key={m.id}
-                          style={{
-                            padding: '0.5rem 0.75rem',
-                            borderRadius: '8px',
-                            border: '1px solid #e2e8f0',
-                            fontSize: '0.75rem',
-                            color: '#0f172a',
-                            backgroundColor: '#ffffff',
-                          }}
-                        >
-                          📎 {m.originalFileName} ({(m.fileSizeBytes / 1024).toFixed(1)} KB)
-                        </div>
-                      ))}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '0.75rem' }}>
+                      {detailData.media.map((m) => {
+                        const isImage = m.mimeType?.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(m.originalFileName);
+                        const mediaUrl = m.url || `/api/v1/media/${m.id}/content`;
+
+                        return (
+                          <div
+                            key={m.id}
+                            style={{
+                              borderRadius: '8px',
+                              border: '1px solid #e2e8f0',
+                              overflow: 'hidden',
+                              backgroundColor: '#ffffff',
+                              display: 'flex',
+                              flexDirection: 'column',
+                            }}
+                          >
+                            {isImage ? (
+                              <div style={{ width: '100%', height: '120px', backgroundColor: '#f8fafc', overflow: 'hidden' }}>
+                                <AuthenticatedImage
+                                  src={mediaUrl}
+                                  alt={m.originalFileName}
+                                  className="w-full h-full"
+                                  thumbnailClassName="w-full h-full object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f5f9', color: '#64748b', fontSize: '1.25rem' }}>
+                                📄
+                              </div>
+                            )}
+                            <div style={{ padding: '0.5rem', fontSize: '0.75rem', color: '#0f172a' }}>
+                              <p style={{ margin: 0, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={m.originalFileName}>
+                                {m.originalFileName}
+                              </p>
+                              <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                                {(m.fileSizeBytes / 1024).toFixed(1)} KB
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

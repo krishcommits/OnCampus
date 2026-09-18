@@ -43,7 +43,7 @@ export class AutoCloseService {
       .where('resolved_at', '<=', thresholdDate)
       .where('closed_at', 'is', null)
       .where('auto_closed_at', 'is', null)
-      .select(['id', 'version', 'resolved_at'])
+      .select(['id', 'version', 'resolved_at', 'reporter_id', 'tracking_number'])
       .execute();
 
     const closedReportIds: string[] = [];
@@ -121,6 +121,23 @@ export class AutoCloseService {
               })}::jsonb`,
             })
             .execute();
+
+          // 4. In-app student notification
+          if (report.reporter_id) {
+            const notifId = generateUuidV7();
+            await trx
+              .insertInto('notifications')
+              .values({
+                id: notifId,
+                recipient_id: report.reporter_id,
+                event_type: 'REPORT_STATUS_CHANGED',
+                title: 'Complaint Closed',
+                body: `Your complaint ${report.tracking_number} has been closed automatically.`,
+                action_url: '/reports',
+                is_read: false,
+              })
+              .execute();
+          }
         }
       });
     }

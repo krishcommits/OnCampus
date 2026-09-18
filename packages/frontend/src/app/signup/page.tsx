@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/auth-context';
+import { safeAuthBack } from '../../lib/utils';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -131,11 +132,7 @@ export default function SignupPage() {
   };
 
   const handleBack = () => {
-    if (window.history.length > 1) {
-      router.back();
-    } else {
-      router.push('/');
-    }
+    safeAuthBack(router, '/');
   };
 
   return (

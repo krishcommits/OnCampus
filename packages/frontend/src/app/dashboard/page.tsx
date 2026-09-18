@@ -15,7 +15,6 @@ import {
 import { reportApi } from '../../lib/report-client';
 import { lostFoundApi, LostFoundItem } from '../../lib/api-client';
 import { ReportDetail } from '@oncampus/shared';
-import { ClockIcon } from '../../components/ui/icons';
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -118,43 +117,6 @@ export default function DashboardPage() {
             width: '100%',
           }}
         >
-          {/* Action Required Alert Banner if any reports are awaiting confirmation */}
-          {metrics.awaitingConfirmationCount > 0 && !isLoadingReports && (
-            <div
-              style={{
-                backgroundColor: '#fffbeb',
-                border: '1px solid #fde68a',
-                borderRadius: '16px',
-                padding: '1rem 1.25rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                flexWrap: 'wrap',
-                gap: '1rem',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <ClockIcon size={20} color="#b45309" />
-                <div>
-                  <h4
-                    style={{ margin: 0, color: '#92400e', fontSize: '0.875rem', fontWeight: 700 }}
-                  >
-                    Action Required: {metrics.awaitingConfirmationCount} Resolved Report(s) Awaiting Your Verification
-                  </h4>
-                  <p
-                    style={{
-                      margin: '0.125rem 0 0 0',
-                      color: '#b45309',
-                      fontSize: '0.8125rem',
-                    }}
-                  >
-                    Campus staff have resolved an issue you reported. Please review and confirm the resolution.
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
           {/* Hero Section matching Dashboard.png */}
           <DashboardHero user={user} />
 

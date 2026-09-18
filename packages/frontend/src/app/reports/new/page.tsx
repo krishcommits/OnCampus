@@ -6,6 +6,7 @@ import { AuthGuard } from '../../../components/auth-guard';
 import { AppShell } from '../../../components/shell/app-shell';
 import { reportApi } from '../../../lib/report-client';
 import { taxonomyApi, locationsApi } from '../../../lib/api-client';
+import { mediaApi } from '../../../lib/taxonomy-client';
 import {
   CheckCircleIcon,
   AlertCircleIcon,
@@ -212,6 +213,14 @@ export default function NewReportPage() {
     const idempotencyKey = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idemp_${Date.now()}`;
 
     try {
+      let mediaIds: string[] | undefined = undefined;
+      if (imageFile) {
+        const uploaded = await mediaApi.uploadMedia(imageFile);
+        if (uploaded?.mediaId) {
+          mediaIds = [uploaded.mediaId];
+        }
+      }
+
       const res = await reportApi.createReport(
         {
           title: trimmedTitle,
@@ -222,6 +231,7 @@ export default function NewReportPage() {
           buildingId: selectedBuildingId,
           floorId: selectedFloorId,
           roomAreaId: selectedRoomId,
+          mediaIds,
         },
         idempotencyKey,
       );

@@ -45,6 +45,8 @@ export function createAuthMiddleware(authService: AuthService): AuthMiddleware {
           break;
         }
       }
+    } else if ((request.query as Record<string, string | undefined>)?.token) {
+      token = (request.query as Record<string, string | undefined>).token;
     }
 
     if (

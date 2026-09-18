@@ -8,7 +8,12 @@ export const metadata: Metadata = {
   description:
     'A unified, transparent operations and facility management platform for modern university campuses.',
   icons: {
-    icon: '/brand/oncampus-logo.png',
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+      { url: '/favicon.png', type: 'image/png', sizes: '512x512' },
+    ],
+    apple: '/favicon.png',
   },
 };
 

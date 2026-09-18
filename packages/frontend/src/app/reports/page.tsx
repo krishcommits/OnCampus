@@ -8,6 +8,7 @@ import { AppShell } from '../../components/shell/app-shell';
 import { reportApi } from '../../lib/report-client';
 import { ReportDetail, ReportStatus } from '@oncampus/shared';
 import { formatRelativeTime } from '../../lib/utils';
+import { AuthenticatedImage } from '../../components/ui/authenticated-image';
 import {
   PlusIcon,
   CheckCircleIcon,
@@ -589,6 +590,58 @@ function MyReportsContent() {
                     {selectedReport.description}
                   </p>
                 </div>
+
+                {/* Attachments if any */}
+                {selectedReport.media && selectedReport.media.length > 0 && (
+                  <div>
+                    <h4 style={{ margin: '0 0 0.5rem 0', fontSize: '0.875rem', fontWeight: 700, color: '#374151' }}>
+                      Attached Photos ({selectedReport.media.length})
+                    </h4>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '0.75rem' }}>
+                      {selectedReport.media.map((m) => {
+                        const isImage = m.mimeType?.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(m.fileName);
+                        const mediaUrl = m.url || `/api/v1/media/${m.id}/content`;
+
+                        return (
+                          <div
+                            key={m.id}
+                            style={{
+                              borderRadius: '8px',
+                              border: '1px solid #e5e7eb',
+                              overflow: 'hidden',
+                              backgroundColor: '#ffffff',
+                              display: 'flex',
+                              flexDirection: 'column',
+                            }}
+                          >
+                            {isImage ? (
+                              <div style={{ width: '100%', height: '110px', backgroundColor: '#f9fafb', overflow: 'hidden' }}>
+                                <AuthenticatedImage
+                                  src={mediaUrl}
+                                  alt={m.fileName}
+                                  className="w-full h-full"
+                                  thumbnailClassName="w-full h-full object-cover"
+                                />
+                              </div>
+                            ) : (
+                              <div style={{ height: '70px', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f3f4f6', color: '#6b7280', fontSize: '1.25rem' }}>
+                                📄
+                              </div>
+                            )}
+                            <div style={{ padding: '0.5rem', fontSize: '0.75rem', color: '#111827' }}>
+                              <p style={{ margin: 0, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={m.fileName}>
+                                {m.fileName}
+                              </p>
+                              <span style={{ fontSize: '0.7rem', color: '#6b7280' }}>
+                                {(m.fileSizeBytes / 1024).toFixed(1)} KB
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {actionMessage && (
                   <div

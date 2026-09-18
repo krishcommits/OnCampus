@@ -126,6 +126,7 @@ export const ReportMediaItemSchema = z.object({
   mimeType: z.string(),
   fileSizeBytes: z.number(),
   uploadStatus: z.string(),
+  url: z.string().optional(),
 });
 
 export const ReportDetailSchema = z.object({

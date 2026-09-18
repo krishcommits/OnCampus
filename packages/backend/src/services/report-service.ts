@@ -459,6 +459,23 @@ export class ReportService {
           metadata_after: sql`${JSON.stringify({ toStatus: 'ACKNOWLEDGED' })}::jsonb`,
         })
         .execute();
+
+      // Create in-app notification for the reporter
+      if (report.reporter_id) {
+        const notifId = generateUuidV7();
+        await trx
+          .insertInto('notifications')
+          .values({
+            id: notifId,
+            recipient_id: report.reporter_id,
+            event_type: 'REPORT_STATUS_CHANGED',
+            title: 'Complaint Acknowledged',
+            body: `Your complaint ${report.tracking_number} has been acknowledged.`,
+            action_url: '/reports',
+            is_read: false,
+          })
+          .execute();
+      }
     });
 
     return this.getReportById(user, reportId);
@@ -818,6 +835,23 @@ export class ReportService {
           metadata_after: sql`${JSON.stringify({ toStatus: 'IN_PROGRESS' })}::jsonb`,
         })
         .execute();
+
+      // Create in-app notification for the reporter
+      if (report.reporter_id) {
+        const notifId = generateUuidV7();
+        await trx
+          .insertInto('notifications')
+          .values({
+            id: notifId,
+            recipient_id: report.reporter_id,
+            event_type: 'REPORT_STATUS_CHANGED',
+            title: 'Complaint In Progress',
+            body: `Your complaint ${report.tracking_number} is now In Progress.`,
+            action_url: '/reports',
+            is_read: false,
+          })
+          .execute();
+      }
     });
 
     return this.getReportById(user, reportId);
@@ -976,6 +1010,23 @@ export class ReportService {
           metadata_after: sql`${JSON.stringify({ toStatus: 'RESOLVED' })}::jsonb`,
         })
         .execute();
+
+      // Create in-app notification for the reporter
+      if (report.reporter_id) {
+        const notifId = generateUuidV7();
+        await trx
+          .insertInto('notifications')
+          .values({
+            id: notifId,
+            recipient_id: report.reporter_id,
+            event_type: 'REPORT_STATUS_CHANGED',
+            title: 'Complaint Resolved',
+            body: `Your complaint ${report.tracking_number} has been resolved.`,
+            action_url: '/reports',
+            is_read: false,
+          })
+          .execute();
+      }
     });
 
     return this.getReportById(user, reportId);
@@ -1347,6 +1398,7 @@ export class ReportService {
         mimeType: m.mime_type,
         fileSizeBytes: Number(m.file_size_bytes),
         uploadStatus: m.upload_status,
+        url: `/api/v1/media/${m.id}/content`,
       })),
     };
   }

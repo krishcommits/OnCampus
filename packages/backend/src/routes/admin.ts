@@ -506,6 +506,7 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (
             mimeType: m.mime_type,
             fileSizeBytes: m.file_size_bytes,
             storageKey: m.storage_key,
+            url: `/api/v1/media/${m.id}/content`,
           })),
           timeline: events.map((e) => ({
             id: e.id,
@@ -551,7 +552,7 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (
       const report = await db
         .selectFrom('reports')
         .where('id', '=', id)
-        .select(['id', 'current_status'])
+        .select(['id', 'current_status', 'reporter_id', 'tracking_number'])
         .executeTakeFirst();
 
       if (!report) {
@@ -562,39 +563,44 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (
 
       const prevStatus = report.current_status;
       const nextStatus = parsed.data.status;
+      const statusChanged = prevStatus !== nextStatus;
       const now = new Date();
 
-      const updateData: Record<string, unknown> = {
-        current_status: nextStatus,
-        updated_at: now,
-      };
+      if (statusChanged) {
+        const updateData: Record<string, unknown> = {
+          current_status: nextStatus,
+          updated_at: now,
+        };
 
-      if (nextStatus === 'RESOLVED') {
-        updateData.resolved_at = now;
-      } else if (nextStatus === 'CLOSED') {
-        updateData.closed_at = now;
-      } else if (nextStatus === 'ACKNOWLEDGED') {
-        updateData.acknowledged_at = now;
+        if (nextStatus === 'RESOLVED') {
+          updateData.resolved_at = now;
+        } else if (nextStatus === 'CLOSED') {
+          updateData.closed_at = now;
+        } else if (nextStatus === 'ACKNOWLEDGED') {
+          updateData.acknowledged_at = now;
+        }
+
+        await db.updateTable('reports').set(updateData).where('id', '=', id).execute();
+
+        // Log report status history only on actual state transition
+        const historyId = generateUuidV7();
+        await db
+          .insertInto('report_status_history')
+          .values({
+            id: historyId,
+            report_id: id,
+            actor_id: request.user!.id,
+            actor_role: 'ADMIN',
+            from_status: prevStatus,
+            to_status: nextStatus,
+            transition_reason: parsed.data.notes || `Status updated to ${nextStatus} by Administrator`,
+            is_automatic: false,
+            created_at: now,
+          })
+          .execute();
+      } else if (parsed.data.notes && parsed.data.notes.trim()) {
+        await db.updateTable('reports').set({ updated_at: now }).where('id', '=', id).execute();
       }
-
-      await db.updateTable('reports').set(updateData).where('id', '=', id).execute();
-
-      // Log report status history
-      const historyId = generateUuidV7();
-      await db
-        .insertInto('report_status_history')
-        .values({
-          id: historyId,
-          report_id: id,
-          actor_id: request.user!.id,
-          actor_role: 'ADMIN',
-          from_status: prevStatus,
-          to_status: nextStatus,
-          transition_reason: parsed.data.notes || `Status updated to ${nextStatus} by Administrator`,
-          is_automatic: false,
-          created_at: now,
-        })
-        .execute();
 
       // If notes provided, add progress note
       if (parsed.data.notes && parsed.data.notes.trim()) {
@@ -610,6 +616,41 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (
             visibility_scope: 'PUBLIC',
             created_at: now,
             updated_at: now,
+          })
+          .execute();
+      }
+
+      // Generate in-app notification for the reporter student ONLY when status actually changes
+      if (statusChanged && report.reporter_id) {
+        const notifId = generateUuidV7();
+        let notifTitle = 'Status Updated';
+        let notifBody = `Your complaint ${report.tracking_number} status changed to ${nextStatus}.`;
+
+        if (nextStatus === 'RESOLVED') {
+          notifTitle = 'Complaint Resolved';
+          notifBody = `Your complaint ${report.tracking_number} has been resolved.`;
+        } else if (nextStatus === 'IN_PROGRESS') {
+          notifTitle = 'Complaint In Progress';
+          notifBody = `Your complaint ${report.tracking_number} is now In Progress.`;
+        } else if (nextStatus === 'ACKNOWLEDGED') {
+          notifTitle = 'Complaint Acknowledged';
+          notifBody = `Your complaint ${report.tracking_number} has been acknowledged.`;
+        } else if (nextStatus === 'CLOSED') {
+          notifTitle = 'Complaint Closed';
+          notifBody = `Your complaint ${report.tracking_number} has been closed.`;
+        }
+
+        await db
+          .insertInto('notifications')
+          .values({
+            id: notifId,
+            recipient_id: report.reporter_id,
+            event_type: 'REPORT_STATUS_CHANGED',
+            title: notifTitle,
+            body: notifBody,
+            action_url: '/reports',
+            is_read: false,
+            created_at: now,
           })
           .execute();
       }
@@ -764,6 +805,30 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (
           updated_at: now,
         })
         .execute();
+
+      // If announcement is intended for students, generate in-app notification records
+      if (parsed.data.targetAudience === 'ALL' || parsed.data.targetAudience === 'STUDENTS_ONLY') {
+        const studentUsers = await db
+          .selectFrom('users')
+          .where('role', '=', 'STUDENT')
+          .where('is_active', '=', true)
+          .select('id')
+          .execute();
+
+        if (studentUsers.length > 0) {
+          const notifs = studentUsers.map((s) => ({
+            id: generateUuidV7(),
+            recipient_id: s.id,
+            event_type: 'ANNOUNCEMENT_PUBLISHED',
+            title: 'New Announcement',
+            body: `New announcement: ${parsed.data.title}`,
+            action_url: '/notices',
+            is_read: false,
+            created_at: now,
+          }));
+          await db.insertInto('notifications').values(notifs).execute();
+        }
+      }
 
       return reply.code(201).send({
         data: {

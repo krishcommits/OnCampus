@@ -23,6 +23,7 @@ describe('Admin Dashboard & Role Authorization Suite', () => {
   let adminToken: string;
 
   let sampleReportId: string;
+  let sampleMediaId: string;
 
   beforeAll(async () => {
     // 1. Initialize In-Memory PostgreSQL
@@ -122,6 +123,25 @@ describe('Admin Dashboard & Role Authorization Suite', () => {
         title: 'Broken Wi-Fi in Block A',
         description: 'No connection since this morning',
         current_status: 'SUBMITTED',
+      })
+      .execute();
+
+    // 8. Seed Sample Media Attachment
+    sampleMediaId = generateUuidV7();
+    await testDb
+      .insertInto('report_media')
+      .values({
+        id: sampleMediaId,
+        report_id: sampleReportId,
+        uploader_id: studentUserId,
+        storage_bucket: 'oncampus-media-mock',
+        storage_key: `reports/${sampleReportId}/evidence.jpg`,
+        original_file_name: 'broken_switch.jpg',
+        mime_type: 'image/jpeg',
+        file_size_bytes: 4096,
+        upload_status: 'VERIFIED',
+        quarantine_status: 'CLEAN',
+        retention_status: 'ACTIVE',
       })
       .execute();
   });
@@ -242,6 +262,21 @@ describe('Admin Dashboard & Role Authorization Suite', () => {
       const body = res.json();
       expect(body.data.id).toBe(sampleReportId);
       expect(body.data.reporterEmail).toBe('student@student.campus.edu');
+      expect(body.data.media).toBeDefined();
+      expect(body.data.media.length).toBe(1);
+      expect(body.data.media[0].id).toBe(sampleMediaId);
+      expect(body.data.media[0].originalFileName).toBe('broken_switch.jpg');
+      expect(body.data.media[0].url).toBe(`/api/v1/media/${sampleMediaId}/content`);
+
+      // Admin accesses the media content via the provided URL
+      const mediaRes = await app.inject({
+        method: 'GET',
+        url: body.data.media[0].url,
+        headers: {
+          authorization: `Bearer ${adminToken}`,
+        },
+      });
+      expect(mediaRes.statusCode).toBe(200);
     });
 
     it('allows ADMIN to update complaint status and add resolution notes', async () => {

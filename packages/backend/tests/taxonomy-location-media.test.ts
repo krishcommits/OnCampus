@@ -825,5 +825,88 @@ describe('Phase 4: Location Hierarchy, Taxonomy, and Media Foundation', () => {
       const body = JSON.parse(res.body);
       expect(body.error.code).toBe('FORBIDDEN');
     });
+
+    describe('Direct Media Upload and Media Content Access', () => {
+      let directMediaId: string;
+      const testImageBase64 = Buffer.from('fake-image-bytes-data').toString('base64');
+
+      it('allows authenticated student to directly upload an image', async () => {
+        const res = await app.inject({
+          method: 'POST',
+          url: '/api/v1/media/upload',
+          headers: {
+            Authorization: `Bearer ${studentToken}`,
+            'content-type': 'application/json',
+          },
+          payload: JSON.stringify({
+            fileName: 'broken_projector.png',
+            mimeType: 'image/png',
+            fileSizeBytes: 2048,
+            data: testImageBase64,
+          }),
+        });
+
+        expect(res.statusCode).toBe(201);
+        const body = JSON.parse(res.body);
+        expect(body.data.mediaId).toBeDefined();
+        expect(body.data.url).toBe(`/api/v1/media/${body.data.mediaId}/content`);
+        directMediaId = body.data.mediaId;
+      });
+
+      it('allows uploader student to fetch media content', async () => {
+        const res = await app.inject({
+          method: 'GET',
+          url: `/api/v1/media/${directMediaId}/content`,
+          headers: { Authorization: `Bearer ${studentToken}` },
+        });
+
+        expect(res.statusCode).toBe(200);
+        expect(res.headers['content-type']).toBe('image/png');
+        expect(res.rawPayload.toString()).toBe('fake-image-bytes-data');
+      });
+
+      it('allows ADMIN to fetch student media content', async () => {
+        const res = await app.inject({
+          method: 'GET',
+          url: `/api/v1/media/${directMediaId}/content`,
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+
+        expect(res.statusCode).toBe(200);
+        expect(res.headers['content-type']).toBe('image/png');
+        expect(res.rawPayload.toString()).toBe('fake-image-bytes-data');
+      });
+
+      it('denies foreign student from fetching private media content with 403 Forbidden', async () => {
+        const res = await app.inject({
+          method: 'GET',
+          url: `/api/v1/media/${directMediaId}/content`,
+          headers: { Authorization: `Bearer ${otherStudentToken}` },
+        });
+
+        expect(res.statusCode).toBe(403);
+        const body = JSON.parse(res.body);
+        expect(body.error.code).toBe('FORBIDDEN');
+      });
+
+      it('denies unauthenticated request to media content with 401 Unauthorized', async () => {
+        const res = await app.inject({
+          method: 'GET',
+          url: `/api/v1/media/${directMediaId}/content`,
+        });
+
+        expect(res.statusCode).toBe(401);
+      });
+
+      it('returns 404 for non-existent media content', async () => {
+        const res = await app.inject({
+          method: 'GET',
+          url: '/api/v1/media/00000000-0000-0000-0000-000000000000/content',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+
+        expect(res.statusCode).toBe(404);
+      });
+    });
   });
 });

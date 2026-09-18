@@ -24,6 +24,7 @@ export interface StorageObjectMetadata {
   sizeBytes?: number;
   contentType?: string;
   sha256Checksum?: string;
+  data?: Buffer;
 }
 
 export interface StorageProvider {
@@ -33,4 +34,14 @@ export interface StorageProvider {
   generateDownloadUrl(params: StorageDownloadUrlParams): Promise<string>;
   deleteObject(params: { bucket?: string; key: string }): Promise<void>;
   headObject(params: { bucket?: string; key: string }): Promise<StorageObjectMetadata | null>;
+  putObject?(params: {
+    bucket?: string;
+    key: string;
+    data: Buffer;
+    contentType?: string;
+  }): Promise<void>;
+  getObject?(params: {
+    bucket?: string;
+    key: string;
+  }): Promise<{ data: Buffer; contentType: string } | null>;
 }

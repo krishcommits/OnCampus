@@ -50,4 +50,32 @@ export class MockStorageProvider implements StorageProvider {
     const bucket = params.bucket || this.defaultBucket;
     return this.objects.get(`${bucket}:${params.key}`) || null;
   }
+
+  async putObject(params: {
+    bucket?: string;
+    key: string;
+    data: Buffer;
+    contentType?: string;
+  }): Promise<void> {
+    const bucket = params.bucket || this.defaultBucket;
+    this.objects.set(`${bucket}:${params.key}`, {
+      exists: true,
+      sizeBytes: params.data.length,
+      contentType: params.contentType,
+      data: params.data,
+    });
+  }
+
+  async getObject(params: {
+    bucket?: string;
+    key: string;
+  }): Promise<{ data: Buffer; contentType: string } | null> {
+    const bucket = params.bucket || this.defaultBucket;
+    const obj = this.objects.get(`${bucket}:${params.key}`);
+    if (!obj || !obj.exists) return null;
+    return {
+      data: obj.data || Buffer.from(''),
+      contentType: obj.contentType || 'image/jpeg',
+    };
+  }
 }

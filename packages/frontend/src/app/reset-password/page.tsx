@@ -12,6 +12,7 @@ import {
   SparklesIcon,
 } from '../../components/ui/icons';
 import { createClient } from '../../lib/supabase/client';
+import { safeAuthBack } from '../../lib/utils';
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -138,8 +139,10 @@ function ResetPasswordForm() {
       }}
     >
       <div>
-        <Link
-          href="/login"
+        <button
+          type="button"
+          onClick={() => safeAuthBack(router, '/')}
+          aria-label="Go back"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -148,11 +151,15 @@ function ResetPasswordForm() {
             fontWeight: 600,
             color: 'var(--text-secondary)',
             textDecoration: 'none',
+            background: 'none',
+            border: 'none',
+            padding: 0,
+            cursor: 'pointer',
           }}
         >
           <ChevronLeftIcon size={16} />
           <span>Back</span>
-        </Link>
+        </button>
       </div>
 
       <div

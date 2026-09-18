@@ -483,6 +483,7 @@ export interface AdminComplaintDetail extends AdminComplaintItem {
     mimeType: string;
     fileSizeBytes: number;
     storageKey: string;
+    url?: string;
   }>;
   timeline: Array<{
     id: string;

@@ -45,3 +45,58 @@ export function formatDate(dateString: string): string {
     return 'Invalid date';
   }
 }
+
+export interface BackRouter {
+  back: () => void;
+  push: (url: string) => void;
+}
+
+/**
+ * Safely executes browser back navigation if usable history exists,
+ * otherwise navigates to the provided fallback URL.
+ */
+export function safeAuthBack(router: BackRouter, fallbackUrl: string = '/'): void {
+  if (typeof window === 'undefined') return;
+
+  const currentPath = window.location.pathname;
+  const historyState = window.history.state;
+
+  // Next.js App Router tracks client-side navigation step count in historyState.idx
+  const hasHistoryIndex =
+    historyState && typeof historyState === 'object' && typeof historyState.idx === 'number'
+      ? historyState.idx > 0
+      : false;
+
+  // Check if referrer exists from the same origin
+  const hasSameOriginReferrer = Boolean(
+    document.referrer && document.referrer.startsWith(window.location.origin)
+  );
+
+  // If the user has in-app navigation history or came from a page within the same origin:
+  if (hasHistoryIndex || hasSameOriginReferrer) {
+    router.back();
+
+    // Safety timeout: if after 250ms the browser did not navigate away, fallback safely
+    setTimeout(() => {
+      if (typeof window !== 'undefined' && window.location.pathname === currentPath) {
+        router.push(fallbackUrl);
+      }
+    }, 250);
+    return;
+  }
+
+  // If window.history.length > 1 and referrer is present:
+  if (window.history.length > 1 && document.referrer !== '') {
+    router.back();
+    setTimeout(() => {
+      if (typeof window !== 'undefined' && window.location.pathname === currentPath) {
+        router.push(fallbackUrl);
+      }
+    }, 250);
+    return;
+  }
+
+  // Direct open in new tab with no usable history -> safe fallback to landing page
+  router.push(fallbackUrl);
+}
+

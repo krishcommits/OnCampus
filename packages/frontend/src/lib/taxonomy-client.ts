@@ -11,7 +11,7 @@ import {
   MediaUploadUrlResponse,
   MediaDownloadUrlResponse,
 } from '@oncampus/shared';
-import { ApiError } from './api-client';
+import { ApiError, getClientAuthHeaders } from './api-client';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -94,9 +94,10 @@ export const locationApi = {
 
 export const mediaApi = {
   async requestUploadUrl(payload: RequestMediaUploadUrlRequest): Promise<MediaUploadUrlResponse> {
+    const authHeaders = await getClientAuthHeaders();
     const res = await fetch(`${API_BASE}/api/v1/media/upload-url`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify(payload),
     });
@@ -104,10 +105,38 @@ export const mediaApi = {
   },
 
   async getDownloadUrl(mediaId: string): Promise<MediaDownloadUrlResponse> {
+    const authHeaders = await getClientAuthHeaders();
     const res = await fetch(`${API_BASE}/api/v1/media/${mediaId}/download-url`, {
       method: 'GET',
+      headers: authHeaders,
       credentials: 'include',
     });
     return handleResponse<MediaDownloadUrlResponse>(res);
+  },
+
+  async uploadMedia(file: File): Promise<{ mediaId: string; storageKey: string; uploadStatus: string }> {
+    const authHeaders = await getClientAuthHeaders();
+    const arrayBuffer = await file.arrayBuffer();
+    const uint8Array = new Uint8Array(arrayBuffer);
+    let binary = '';
+    const len = uint8Array.byteLength;
+    for (let i = 0; i < len; i++) {
+      binary += String.fromCharCode(uint8Array[i]);
+    }
+    const base64 = btoa(binary);
+
+    const res = await fetch(`${API_BASE}/api/v1/media/upload`, {
+      method: 'POST',
+      headers: { ...authHeaders, 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({
+        fileName: file.name,
+        mimeType: file.type === 'image/png' ? 'image/png' : 'image/jpeg',
+        fileSizeBytes: file.size,
+        data: base64,
+      }),
+    });
+    const result = await handleResponse<{ data: { mediaId: string; storageKey: string; uploadStatus: string } }>(res);
+    return result.data;
   },
 };

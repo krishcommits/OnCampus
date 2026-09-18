@@ -411,6 +411,7 @@ export default function HomePage() {
 
             {/* Green Spark Accent Lines above the Wi-Fi card */}
             <div
+              className="landing-hand-spark"
               style={{
                 position: 'absolute',
                 top: '127px',
@@ -480,18 +481,20 @@ export default function HomePage() {
               }}
               className="landing-card-streetlight"
             >
-              <Image
-                src="/landing/streetlight.png"
-                alt="Street light not working complaint card"
-                width={1024}
-                height={426}
-                priority
-                style={{
-                  width: '100%',
-                  height: 'auto',
-                  display: 'block',
-                }}
-              />
+              <div className="landing-card-float-1">
+                <Image
+                  src="/landing/streetlight.png"
+                  alt="Street light not working complaint card"
+                  width={1024}
+                  height={426}
+                  priority
+                  style={{
+                    width: '100%',
+                    height: 'auto',
+                    display: 'block',
+                  }}
+                />
+              </div>
             </div>
 
             {/* 3. Overflowing Dustbin Complaint Card (Shifted right relative to Streetlight with even 19px gap) */}
@@ -511,18 +514,20 @@ export default function HomePage() {
               }}
               className="landing-card-dustbin"
             >
-              <Image
-                src="/landing/dustbin.png"
-                alt="Overflowing dustbin complaint card"
-                width={1024}
-                height={425}
-                priority
-                style={{
-                  width: '100%',
-                  height: 'auto',
-                  display: 'block',
-                }}
-              />
+              <div className="landing-card-float-2">
+                <Image
+                  src="/landing/dustbin.png"
+                  alt="Overflowing dustbin complaint card"
+                  width={1024}
+                  height={425}
+                  priority
+                  style={{
+                    width: '100%',
+                    height: 'auto',
+                    display: 'block',
+                  }}
+                />
+              </div>
             </div>
 
             {/* 4. Water Shortage Complaint Card (Shifted left relative to Dustbin with even 19px gap) */}
@@ -542,18 +547,20 @@ export default function HomePage() {
               }}
               className="landing-card-water"
             >
-              <Image
-                src="/landing/water.png"
-                alt="Water shortage in hostel complaint card"
-                width={1024}
-                height={384}
-                priority
-                style={{
-                  width: '100%',
-                  height: 'auto',
-                  display: 'block',
-                }}
-              />
+              <div className="landing-card-float-3">
+                <Image
+                  src="/landing/water.png"
+                  alt="Water shortage in hostel complaint card"
+                  width={1024}
+                  height={384}
+                  priority
+                  style={{
+                    width: '100%',
+                    height: 'auto',
+                    display: 'block',
+                  }}
+                />
+              </div>
             </div>
 
             {/* 5. Bus Timing Issues Complaint Card (Shifted right relative to Water with even 19px gap) */}
@@ -573,18 +580,20 @@ export default function HomePage() {
               }}
               className="landing-card-bus"
             >
-              <Image
-                src="/landing/bus.png"
-                alt="Bus timing issues complaint card"
-                width={1024}
-                height={384}
-                priority
-                style={{
-                  width: '100%',
-                  height: 'auto',
-                  display: 'block',
-                }}
-              />
+              <div className="landing-card-float-4">
+                <Image
+                  src="/landing/bus.png"
+                  alt="Bus timing issues complaint card"
+                  width={1024}
+                  height={384}
+                  priority
+                  style={{
+                    width: '100%',
+                    height: 'auto',
+                    display: 'block',
+                  }}
+                />
+              </div>
             </div>
           </div>
         </section>
@@ -991,6 +1000,63 @@ export default function HomePage() {
         html {
           scroll-behavior: smooth;
         }
+        @keyframes floatCard1 {
+          0%, 100% {
+            transform: translateY(0);
+          }
+          50% {
+            transform: translateY(-6px);
+          }
+        }
+        @keyframes floatCard2 {
+          0%, 100% {
+            transform: translateY(0);
+          }
+          50% {
+            transform: translateY(-5px);
+          }
+        }
+        @keyframes floatCard3 {
+          0%, 100% {
+            transform: translateY(0);
+          }
+          50% {
+            transform: translateY(-6px);
+          }
+        }
+        @keyframes floatCard4 {
+          0%, 100% {
+            transform: translateY(0);
+          }
+          50% {
+            transform: translateY(-5px);
+          }
+        }
+        .landing-card-float-1 {
+          animation: floatCard1 3.6s ease-in-out infinite;
+          will-change: transform;
+        }
+        .landing-card-float-2 {
+          animation: floatCard2 4.0s ease-in-out 0.4s infinite;
+          will-change: transform;
+        }
+        .landing-card-float-3 {
+          animation: floatCard3 3.7s ease-in-out 0.8s infinite;
+          will-change: transform;
+        }
+        .landing-card-float-4 {
+          animation: floatCard4 4.2s ease-in-out 0.2s infinite;
+          will-change: transform;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .landing-card-float-1,
+          .landing-card-float-2,
+          .landing-card-float-3,
+          .landing-card-float-4 {
+            animation: none !important;
+            transform: none !important;
+          }
+        }
         @media (min-width: 1280px) {
           .landing-visual-group {
             right: calc((100vw - 1280px) / -2) !important;
@@ -1010,24 +1076,14 @@ export default function HomePage() {
             top: 85px !important;
           }
         }
-        @media (max-width: 1199px) and (min-width: 1024px) {
-          .landing-campus-journey {
-            left: -150px !important;
-            width: 360px !important;
-            top: 90px !important;
-          }
-        }
-        @media (max-width: 1023px) and (min-width: 901px) {
-          .landing-campus-journey {
-            left: -100px !important;
-            width: 310px !important;
-            top: 95px !important;
+        @media (max-width: 1199px) {
+          .landing-campus-journey,
+          .landing-hand-wifi-element,
+          .landing-hand-spark {
+            display: none !important;
           }
         }
         @media (max-width: 900px) {
-          .landing-campus-journey {
-            display: none !important;
-          }
           .landing-desktop-nav {
             display: none !important;
           }
@@ -1037,69 +1093,12 @@ export default function HomePage() {
             gap: 2.5rem !important;
           }
           .landing-visual-wrapper {
-            height: 520px !important;
-            margin-top: 0 !important;
-            margin: 0 auto !important;
-            max-width: 440px !important;
-          }
-          .landing-hand-wifi-element {
-            top: -40px !important;
-            right: -30px !important;
-            width: 390px !important;
-          }
-          .landing-card-streetlight {
-            top: 175px !important;
-            right: 55px !important;
-            width: 260px !important;
-          }
-          .landing-card-dustbin {
-            top: 240px !important;
-            right: 45px !important;
-            width: 240px !important;
-          }
-          .landing-card-water {
-            top: 305px !important;
-            right: 60px !important;
-            width: 230px !important;
-          }
-          .landing-card-bus {
-            top: 370px !important;
-            right: 35px !important;
-            width: 230px !important;
+            display: none !important;
           }
         }
         @media (max-width: 480px) {
           .landing-hero-grid {
             padding: 1rem 1.25rem 3rem 1.25rem !important;
-          }
-          .landing-visual-wrapper {
-            height: 460px !important;
-            max-width: 340px !important;
-          }
-          .landing-hand-wifi-element {
-            top: -30px !important;
-            right: -20px !important;
-            width: 320px !important;
-          }
-          .landing-card-streetlight {
-            top: 145px !important;
-            right: 40px !important;
-            width: 220px !important;
-          }
-          .landing-card-dustbin {
-            top: 205px !important;
-            right: 30px !important;
-            width: 205px !important;
-          }
-          .landing-card-water {
-            top: 260px !important;
-            right: 45px !important;
-            width: 195px !important;
-          }
-          .landing-card-bus {
-            top: 315px !important;
-            right: 25px !important;
-            width: 195px !important;
           }
         }
       `,

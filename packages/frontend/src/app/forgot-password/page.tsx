@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { authApi } from '../../lib/api-client';
 import { createClient } from '../../lib/supabase/client';
+import { safeAuthBack } from '../../lib/utils';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -101,11 +102,7 @@ export default function ForgotPasswordPage() {
   };
 
   const handleBack = () => {
-    if (window.history.length > 1) {
-      router.back();
-    } else {
-      router.push('/login');
-    }
+    safeAuthBack(router, '/');
   };
 
   return (
