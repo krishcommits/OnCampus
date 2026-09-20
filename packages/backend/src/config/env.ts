@@ -15,6 +15,8 @@ export const EnvSchema = z.object({
   SUPABASE_ANON_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
   SUPABASE_JWT_SECRET: z.string().optional(),
+  STORAGE_PROVIDER_TYPE: z.enum(['supabase', 'mock']).default('mock'),
+  SUPABASE_STORAGE_BUCKET: z.string().default('oncampus-media'),
   ALLOWED_CAMPUS_EMAIL_DOMAINS: z
     .string()
     .default('am.students.amrita.edu,students.amrita.edu,amrita.edu'),

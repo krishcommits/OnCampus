@@ -80,7 +80,7 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
   const idp = getIdentityProvider(config);
   const storageProvider = getStorageProvider(config);
   const authService = new AuthService(null, idp, config);
-  const userService = new UserService(null);
+  const userService = new UserService(null, storageProvider);
   const locationService = new LocationService(null);
   const taxonomyService = new TaxonomyService(null);
   const mediaService = new MediaService(storageProvider, null);

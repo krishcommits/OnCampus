@@ -11,9 +11,13 @@ import {
 import { Database } from '../db/types.js';
 import { generateUuidV7, getDb } from '../db/client.js';
 import { IdentityProvider } from '../auth/types.js';
+import { StorageProvider } from '../storage/types.js';
 
 export class UserService {
-  constructor(private customDb?: Kysely<Database> | null) {}
+  constructor(
+    private customDb?: Kysely<Database> | null,
+    private storageProvider?: StorageProvider | null,
+  ) {}
 
   private get db(): Kysely<Database> {
     return this.customDb || getDb();
@@ -532,6 +536,8 @@ export class UserService {
       }
     }
 
+    const mediaToDelete: { bucket: string; key: string }[] = [];
+
     // 2. Execute atomic DB cascade & cleanup in transaction
     await this.db.transaction().execute(async (trx) => {
       // 1. Reports authored by the target user
@@ -545,6 +551,21 @@ export class UserService {
 
       // Clean up report media uploaded by user OR attached to user's reports
       if (userReportIds.length > 0) {
+        const mediaRecords = await trx
+          .selectFrom('report_media')
+          .where((eb) =>
+            eb.or([
+              eb('uploader_id', '=', targetUserId),
+              eb('report_id', 'in', userReportIds),
+            ]),
+          )
+          .select(['storage_bucket', 'storage_key'])
+          .execute();
+
+        for (const m of mediaRecords) {
+          mediaToDelete.push({ bucket: m.storage_bucket, key: m.storage_key });
+        }
+
         await trx
           .deleteFrom('report_media')
           .where((eb) =>
@@ -585,6 +606,16 @@ export class UserService {
           .execute();
       } else {
         // Even if no reports authored, clean up any media or notes authored by targetUser
+        const mediaRecords = await trx
+          .selectFrom('report_media')
+          .where('uploader_id', '=', targetUserId)
+          .select(['storage_bucket', 'storage_key'])
+          .execute();
+
+        for (const m of mediaRecords) {
+          mediaToDelete.push({ bucket: m.storage_bucket, key: m.storage_key });
+        }
+
         await trx
           .deleteFrom('report_media')
           .where('uploader_id', '=', targetUserId)
@@ -705,6 +736,23 @@ export class UserService {
         .where('id', '=', targetUserId)
         .execute();
     });
+
+    // 3. Best-effort media binary cleanup from persistent storage
+    if (this.storageProvider && mediaToDelete.length > 0) {
+      for (const media of mediaToDelete) {
+        try {
+          await this.storageProvider.deleteObject({
+            bucket: media.bucket,
+            key: media.key,
+          });
+        } catch (storageErr) {
+          console.warn(
+            `Failed to clean up storage object ${media.bucket}/${media.key} after account deletion:`,
+            storageErr,
+          );
+        }
+      }
+    }
 
     return {
       success: true,
