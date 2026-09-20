@@ -645,6 +645,16 @@ export const adminApi = {
     return handleResponse(res);
   },
 
+  async deleteUser(id: string): Promise<{ data: { success: boolean; message: string } }> {
+    const headers = await getClientAuthHeaders();
+    const res = await fetch(`${API_BASE}/api/v1/admin/users/${id}`, {
+      method: 'DELETE',
+      headers,
+      credentials: 'include',
+    });
+    return handleResponse(res);
+  },
+
   async getNotices(): Promise<{ data: AdminNoticeItem[] }> {
     const headers = await getClientAuthHeaders();
     const res = await fetch(`${API_BASE}/api/v1/admin/notices`, {

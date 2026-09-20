@@ -106,7 +106,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (res.data?.user) {
           setUser(res.data.user);
           if (typeof document !== 'undefined') {
-            document.cookie = `oncampus_user_role=${res.data.user.role}; Path=/; SameSite=Lax`;
+            document.cookie = `oncampus_user_role=${res.data.user.role}; Path=/; max-age=31536000; SameSite=Lax`;
+            if (res.data.user.role === 'ADMIN') {
+              document.cookie = 'oncampus_campus_verified=true; Path=/; max-age=31536000; SameSite=Lax';
+            }
           }
           return;
         }
@@ -129,7 +132,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (statusRes.data.linked && statusRes.data.user) {
             setUser(statusRes.data.user);
             if (typeof document !== 'undefined') {
-              document.cookie = `oncampus_user_role=${statusRes.data.user.role}; Path=/; SameSite=Lax`;
+              document.cookie = `oncampus_user_role=${statusRes.data.user.role}; Path=/; max-age=31536000; SameSite=Lax`;
+              if (statusRes.data.user.role === 'ADMIN') {
+                document.cookie = 'oncampus_campus_verified=true; Path=/; max-age=31536000; SameSite=Lax';
+              }
             }
             return;
           }
@@ -387,7 +393,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const origin =
         typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
-      const redirectTo = `${origin}/auth/callback?next=/dashboard`;
+      const redirectTo = `${origin}/auth/callback`;
 
       const { data, error: oAuthError } = await supabase.auth.signInWithOAuth({
         provider: 'google',

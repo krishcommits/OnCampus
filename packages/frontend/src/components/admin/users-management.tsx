@@ -12,6 +12,9 @@ export function UsersManagement() {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
+  const [userToDelete, setUserToDelete] = useState<AdminUserItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const fetchUsers = useCallback(async () => {
     setIsLoading(true);
@@ -50,6 +53,21 @@ export function UsersManagement() {
       alert(err instanceof Error ? err.message : 'Failed to update user role');
     } finally {
       setUpdatingUserId(null);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!userToDelete) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await adminApi.deleteUser(userToDelete.id);
+      setUserToDelete(null);
+      await fetchUsers();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to remove user account');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -230,34 +248,65 @@ export function UsersManagement() {
                         })}
                       </td>
                       <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
-                        <button
-                          type="button"
-                          disabled={updatingUserId === u.id}
-                          onClick={() => handleRoleToggle(u)}
-                          style={{
-                            padding: '0.35rem 0.75rem',
-                            borderRadius: '8px',
-                            border: '1px solid #e2e8f0',
-                            backgroundColor: '#ffffff',
-                            color: isAdmin ? '#dc2626' : '#059669',
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                            cursor: updatingUserId === u.id ? 'not-allowed' : 'pointer',
-                            transition: 'all 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = isAdmin ? '#fef2f2' : '#ecfdf5';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = '#ffffff';
-                          }}
-                        >
-                          {updatingUserId === u.id
-                            ? 'Updating...'
-                            : isAdmin
-                            ? 'Demote to Student'
-                            : 'Promote to Admin'}
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <button
+                            type="button"
+                            disabled={updatingUserId === u.id || isDeleting}
+                            onClick={() => handleRoleToggle(u)}
+                            style={{
+                              padding: '0.35rem 0.75rem',
+                              borderRadius: '8px',
+                              border: '1px solid #e2e8f0',
+                              backgroundColor: '#ffffff',
+                              color: isAdmin ? '#dc2626' : '#059669',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              cursor: updatingUserId === u.id || isDeleting ? 'not-allowed' : 'pointer',
+                              transition: 'all 0.15s ease',
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.backgroundColor = isAdmin ? '#fef2f2' : '#ecfdf5';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.backgroundColor = '#ffffff';
+                            }}
+                          >
+                            {updatingUserId === u.id
+                              ? 'Updating...'
+                              : isAdmin
+                              ? 'Demote to Student'
+                              : 'Promote to Admin'}
+                          </button>
+                          {!isAdmin && (
+                            <button
+                              type="button"
+                              disabled={updatingUserId === u.id || isDeleting}
+                              onClick={() => {
+                                setDeleteError(null);
+                                setUserToDelete(u);
+                              }}
+                              style={{
+                                padding: '0.35rem 0.75rem',
+                                borderRadius: '8px',
+                                border: '1px solid #fecaca',
+                                backgroundColor: '#ffffff',
+                                color: '#dc2626',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                cursor: isDeleting ? 'not-allowed' : 'pointer',
+                                transition: 'all 0.15s ease',
+                              }}
+                              onMouseEnter={(e) => {
+                                e.currentTarget.style.backgroundColor = '#fef2f2';
+                              }}
+                              onMouseLeave={(e) => {
+                                e.currentTarget.style.backgroundColor = '#ffffff';
+                              }}
+                            >
+                              Remove Account
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -267,6 +316,153 @@ export function UsersManagement() {
           </div>
         )}
       </div>
+
+      {/* Delete Confirmation Modal */}
+      {userToDelete && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            zIndex: 50,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '1rem',
+          }}
+          onClick={() => !isDeleting && setUserToDelete(null)}
+        >
+          <div
+            style={{
+              backgroundColor: '#ffffff',
+              borderRadius: '20px',
+              maxWidth: '480px',
+              width: '100%',
+              padding: '2rem',
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '1.25rem',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div
+                style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '50%',
+                  backgroundColor: '#fee2e2',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#dc2626',
+                  fontWeight: 700,
+                  fontSize: '1.25rem',
+                  flexShrink: 0,
+                }}
+              >
+                !
+              </div>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 700, color: '#0f172a' }}>
+                  Remove Student Account
+                </h3>
+                <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.8rem', color: '#64748b' }}>
+                  This action is permanent and cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            {deleteError && (
+              <div
+                style={{
+                  padding: '0.75rem 1rem',
+                  borderRadius: '8px',
+                  backgroundColor: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#dc2626',
+                  fontSize: '0.825rem',
+                }}
+              >
+                {deleteError}
+              </div>
+            )}
+
+            <div
+              style={{
+                backgroundColor: '#f8fafc',
+                border: '1px solid #e2e8f0',
+                borderRadius: '10px',
+                padding: '1rem',
+                fontSize: '0.85rem',
+                color: '#334155',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.35rem',
+              }}
+            >
+              <div>
+                <span style={{ fontWeight: 600, color: '#475569' }}>Name: </span>
+                <span>{userToDelete.fullName}</span>
+              </div>
+              <div>
+                <span style={{ fontWeight: 600, color: '#475569' }}>Email: </span>
+                <span style={{ fontFamily: 'monospace' }}>{userToDelete.email}</span>
+              </div>
+              <div>
+                <span style={{ fontWeight: 600, color: '#475569' }}>Student ID: </span>
+                <span>{userToDelete.studentIdNumber || '—'}</span>
+              </div>
+            </div>
+
+            <p style={{ margin: 0, fontSize: '0.85rem', color: '#64748b', lineHeight: 1.5 }}>
+              Permanently remove this student account? Their authentication identity and associated profile records will be permanently deleted. The student will be required to register again from scratch.
+            </p>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.75rem', marginTop: '0.5rem' }}>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setUserToDelete(null)}
+                style={{
+                  padding: '0.625rem 1.25rem',
+                  borderRadius: '10px',
+                  border: '1px solid #cbd5e1',
+                  backgroundColor: '#ffffff',
+                  color: '#475569',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleDeleteUser}
+                style={{
+                  padding: '0.625rem 1.25rem',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: '#dc2626',
+                  color: '#ffffff',
+                  fontSize: '0.85rem',
+                  fontWeight: 600,
+                  cursor: isDeleting ? 'not-allowed' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                }}
+              >
+                {isDeleting ? 'Removing...' : 'Permanently Remove'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -49,6 +49,18 @@ export default function VerifyStudentEmailPage() {
       try {
         const res = await authApi.checkOAuthStatus(session.access_token);
         if (res.data.linked) {
+          if (res.data.user?.role === 'ADMIN') {
+            if (typeof document !== 'undefined') {
+              document.cookie = 'oncampus_user_role=ADMIN; path=/; max-age=31536000; SameSite=Lax';
+              document.cookie = 'oncampus_campus_verified=true; path=/; max-age=31536000; SameSite=Lax';
+            }
+            router.replace('/admin');
+            return;
+          }
+          if (typeof document !== 'undefined') {
+            document.cookie = 'oncampus_user_role=STUDENT; path=/; max-age=31536000; SameSite=Lax';
+            document.cookie = 'oncampus_campus_verified=true; path=/; max-age=31536000; SameSite=Lax';
+          }
           router.replace('/dashboard');
           return;
         }

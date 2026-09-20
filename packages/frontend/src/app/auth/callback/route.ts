@@ -89,21 +89,10 @@ export async function GET(request: NextRequest) {
         domain.endsWith('.amrita.edu') ||
         domain === 'amrita.edu';
 
-      // 1. Direct Amrita Email (Case 1)
-      if (isAllowedAmrita) {
-        try {
-          const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-          await fetch(`${apiBase}/api/v1/auth/oauth-status`, {
-            headers: { Authorization: `Bearer ${data.session.access_token}` },
-          });
-        } catch {
-          // Backend sync error is non-fatal; dashboard getMe will retry
-        }
-        return response;
-      }
+      // Check backend linking status and authoritative role
+      let resolvedRole: 'ADMIN' | 'STUDENT' | null = null;
+      let isLinked = false;
 
-      // 2. Personal OAuth account (Case 2)
-      // Check whether this OAuth identity is already linked to an OnCampus account
       try {
         const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
         const res = await fetch(`${apiBase}/api/v1/auth/oauth-status`, {
@@ -112,15 +101,60 @@ export async function GET(request: NextRequest) {
         if (res.ok) {
           const json = await res.json();
           if (json?.data?.linked) {
-            // Already linked! Directly access dashboard
-            return response;
+            isLinked = true;
+            if (json.data.user?.role === 'ADMIN' || json.data.user?.role === 'STUDENT') {
+              resolvedRole = json.data.user.role;
+            }
           }
         }
-      } catch {
-        // Fall through to verify-student-email
+      } catch (err) {
+        console.error('Error checking OAuth status in callback:', err);
       }
 
-      // Not linked: Keep authenticated OAuth session and redirect to verification page
+      // 1. ADMIN user (Case 1)
+      if (resolvedRole === 'ADMIN') {
+        const adminRedirect = request.nextUrl.clone();
+        adminRedirect.pathname = safeNext.startsWith('/admin') ? safeNext : '/admin';
+        adminRedirect.searchParams.delete('token_hash');
+        adminRedirect.searchParams.delete('type');
+        adminRedirect.searchParams.delete('code');
+        adminRedirect.searchParams.delete('next');
+        adminRedirect.searchParams.delete('error');
+        adminRedirect.searchParams.delete('error_code');
+        adminRedirect.searchParams.delete('error_description');
+
+        const adminResponse = NextResponse.redirect(adminRedirect);
+        response.cookies.getAll().forEach((cookie) => {
+          adminResponse.cookies.set(cookie);
+        });
+        adminResponse.cookies.set('oncampus_user_role', 'ADMIN', { path: '/', sameSite: 'lax', maxAge: 31536000 });
+        adminResponse.cookies.set('oncampus_campus_verified', 'true', { path: '/', sameSite: 'lax', maxAge: 31536000 });
+        return adminResponse;
+      }
+
+      // 2. Verified STUDENT user (Case 2: Amrita domain or already linked)
+      if (isLinked || isAllowedAmrita) {
+        const studentRedirect = request.nextUrl.clone();
+        studentRedirect.pathname = safeNext.startsWith('/admin') ? '/dashboard' : safeNext;
+        studentRedirect.searchParams.delete('token_hash');
+        studentRedirect.searchParams.delete('type');
+        studentRedirect.searchParams.delete('code');
+        studentRedirect.searchParams.delete('next');
+        studentRedirect.searchParams.delete('error');
+        studentRedirect.searchParams.delete('error_code');
+        studentRedirect.searchParams.delete('error_description');
+
+        const studentResponse = NextResponse.redirect(studentRedirect);
+        response.cookies.getAll().forEach((cookie) => {
+          studentResponse.cookies.set(cookie);
+        });
+        studentResponse.cookies.set('oncampus_user_role', 'STUDENT', { path: '/', sameSite: 'lax', maxAge: 31536000 });
+        studentResponse.cookies.set('oncampus_campus_verified', 'true', { path: '/', sameSite: 'lax', maxAge: 31536000 });
+        return studentResponse;
+      }
+
+      // 3. Unlinked personal OAuth account (Case 3)
+      // Keep authenticated OAuth session and redirect to student email verification
       const verifyRedirect = request.nextUrl.clone();
       verifyRedirect.pathname = '/verify-student-email';
       verifyRedirect.searchParams.delete('token_hash');

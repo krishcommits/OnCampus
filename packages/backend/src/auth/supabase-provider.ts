@@ -170,4 +170,16 @@ export class SupabaseIdentityProvider implements IdentityProvider {
       throw new Error(error.message);
     }
   }
+
+  async deleteUser(providerSubjectId: string): Promise<void> {
+    if (!this.adminClient) {
+      console.warn('Supabase service role key not configured; skipping auth user admin deletion');
+      return;
+    }
+    const { error } = await this.adminClient.auth.admin.deleteUser(providerSubjectId);
+    if (error) {
+      console.error('Supabase admin deleteUser error:', error);
+      throw new Error(error.message);
+    }
+  }
 }

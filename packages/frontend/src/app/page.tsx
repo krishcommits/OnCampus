@@ -1,10 +1,23 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '../context/auth-context';
 
 export default function HomePage() {
+  const router = useRouter();
+  const { user } = useAuth();
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const search = window.location.search;
+      if (search && (search.includes('code=') || search.includes('token_hash=') || search.includes('error='))) {
+        router.replace(`/auth/callback${search}`);
+      }
+    }
+  }, [router]);
   return (
     <div
       style={{
@@ -150,7 +163,7 @@ export default function HomePage() {
         {/* Right Sign In Button */}
         <div>
           <Link
-            href="/login"
+            href={user ? (user.role === 'ADMIN' ? '/admin' : '/dashboard') : '/login'}
             style={{
               backgroundColor: '#000000',
               color: '#ffffff',
@@ -173,7 +186,7 @@ export default function HomePage() {
               e.currentTarget.style.transform = 'translateY(0)';
             }}
           >
-            Sign in
+            {user ? (user.role === 'ADMIN' ? 'Admin Dashboard' : 'Dashboard') : 'Sign in'}
           </Link>
         </div>
       </header>
@@ -239,7 +252,7 @@ export default function HomePage() {
 
           {/* Primary CTA */}
           <Link
-            href="/login"
+            href={user ? (user.role === 'ADMIN' ? '/admin' : '/reports/new') : '/login'}
             style={{
               backgroundColor: '#000000',
               color: '#ffffff',
@@ -264,7 +277,7 @@ export default function HomePage() {
               e.currentTarget.style.boxShadow = '0 4px 14px rgba(0, 0, 0, 0.14)';
             }}
           >
-            <span>File a complaint</span>
+            <span>{user?.role === 'ADMIN' ? 'Open Admin Dashboard' : 'File a complaint'}</span>
             <span style={{ fontSize: '1.125rem', lineHeight: 1 }}>&rarr;</span>
           </Link>
 

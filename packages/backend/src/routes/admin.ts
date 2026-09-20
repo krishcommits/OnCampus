@@ -6,11 +6,13 @@ import { AuthMiddleware } from '../auth/middleware.js';
 import { ReportService } from '../services/report-service.js';
 import { UserService } from '../services/user-service.js';
 import { getDb, generateUuidV7 } from '../db/client.js';
+import { IdentityProvider } from '../auth/types.js';
 
 export interface AdminRoutesOptions {
   authMiddleware: AuthMiddleware;
   reportService: ReportService;
   userService: UserService;
+  idp?: IdentityProvider;
   db?: Kysely<Database>;
 }
 
@@ -723,6 +725,31 @@ export const adminRoutes: FastifyPluginAsync<AdminRoutesOptions> = async (
       const msg = err instanceof Error ? err.message : 'Failed to retrieve users';
       return reply.code(500).send({
         error: { code: 'USERS_FETCH_ERROR', message: msg, requestId: request.id },
+      });
+    }
+  });
+
+  // DELETE /api/v1/admin/users/:id (Remove student account)
+  fastify.delete('/admin/users/:id', async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const adminUser = request.user!;
+
+    if (!id) {
+      return reply.code(400).send({
+        error: { code: 'VALIDATION_ERROR', message: 'User ID is required', requestId: request.id },
+      });
+    }
+
+    try {
+      const result = await opts.userService.adminDeleteStudentAccount(adminUser.id, id, opts.idp);
+      return reply.code(200).send({ data: result });
+    } catch (err: unknown) {
+      const errorObj = err as { code?: string; statusCode?: number; message?: string };
+      const statusCode = errorObj.statusCode || 500;
+      const code = errorObj.code || 'USER_DELETE_ERROR';
+      const message = errorObj.message || 'Failed to remove user account';
+      return reply.code(statusCode).send({
+        error: { code, message, requestId: request.id },
       });
     }
   });

@@ -13,6 +13,7 @@ export class MockIdentityProvider implements IdentityProvider {
   private users: Map<string, MockUserRecord> = new Map(); // email -> user
   private tokens: Map<string, string> = new Map(); // token -> email
   private resetTokens: Map<string, string> = new Map(); // token -> email
+  public deleteFailureError: Error | null = null;
 
   async register(credentials: { email: string; password: string }): Promise<AuthUserIdentity> {
     const normalizedEmail = credentials.email.toLowerCase().trim();
@@ -114,6 +115,23 @@ export class MockIdentityProvider implements IdentityProvider {
     }
   }
 
+  async deleteUser(providerSubjectId: string): Promise<void> {
+    if (this.deleteFailureError) {
+      throw this.deleteFailureError;
+    }
+    for (const [email, user] of this.users.entries()) {
+      if (user.id === providerSubjectId) {
+        this.users.delete(email);
+        for (const [token, tokenEmail] of this.tokens.entries()) {
+          if (tokenEmail === email) {
+            this.tokens.delete(token);
+          }
+        }
+        break;
+      }
+    }
+  }
+
   // Test helper
   createMockToken(user: { email: string; providerSubjectId: string; fullName?: string }): string {
     const normalizedEmail = user.email.toLowerCase().trim();
@@ -132,5 +150,6 @@ export class MockIdentityProvider implements IdentityProvider {
     this.users.clear();
     this.tokens.clear();
     this.resetTokens.clear();
+    this.deleteFailureError = null;
   }
 }

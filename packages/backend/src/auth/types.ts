@@ -30,6 +30,7 @@ export interface IdentityProvider {
   requestPasswordReset(email: string): Promise<void>;
   resetPassword(params: { token: string; newPassword: string }): Promise<void>;
   verifyEmail(token: string): Promise<void>;
+  deleteUser?(providerSubjectId: string): Promise<void>;
 }
 
 export interface AuthenticatedUser {

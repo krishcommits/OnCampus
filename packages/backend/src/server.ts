@@ -145,6 +145,7 @@ export async function buildServer(config: EnvConfig): Promise<FastifyInstance> {
     reportService,
     userService,
     authMiddleware,
+    idp,
   });
   await app.register(noticeRoutes, {
     prefix: '/api/v1',

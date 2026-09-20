@@ -68,6 +68,21 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
 
     const userRole = request.cookies.get('oncampus_user_role')?.value;
 
+    // Strict role protection: ADMIN
+    if (user && userRole === 'ADMIN') {
+      if (
+        request.nextUrl.pathname === '/login' ||
+        request.nextUrl.pathname === '/signup' ||
+        request.nextUrl.pathname === '/verify-student-email' ||
+        request.nextUrl.pathname.startsWith('/dashboard')
+      ) {
+        const adminUrl = request.nextUrl.clone();
+        adminUrl.pathname = '/admin';
+        return NextResponse.redirect(adminUrl);
+      }
+      return supabaseResponse;
+    }
+
     // Strict role protection: verified STUDENT cannot access /admin
     if (user && request.nextUrl.pathname.startsWith('/admin')) {
       if (userRole === 'STUDENT') {
@@ -91,11 +106,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
         request.nextUrl.pathname === '/signup' ||
         request.nextUrl.pathname === '/verify-student-email')
     ) {
-      if (userRole === 'ADMIN') {
-        const adminUrl = request.nextUrl.clone();
-        adminUrl.pathname = '/admin';
-        return NextResponse.redirect(adminUrl);
-      } else if (isCampusVerified) {
+      if (isCampusVerified) {
         const dashboardUrl = request.nextUrl.clone();
         dashboardUrl.pathname = '/dashboard';
         return NextResponse.redirect(dashboardUrl);
