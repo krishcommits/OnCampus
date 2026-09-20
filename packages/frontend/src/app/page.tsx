@@ -298,7 +298,7 @@ export default function HomePage() {
               >
                 <polyline points="20 6 9 17 4 12" />
               </svg>
-              <span>Anonymous reporting</span>
+              <span>Private & secure reporting</span>
             </div>
 
             <div
@@ -683,10 +683,10 @@ export default function HomePage() {
               </svg>
             </div>
             <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#000000', margin: '0 0 0.5rem 0' }}>
-              Anonymous Reporting
+              Private Reporting
             </h3>
             <p style={{ fontSize: '0.9375rem', lineHeight: 1.6, color: '#6b7280', margin: 0 }}>
-              File grievances safely and confidentially without fear of bias, retaliation, or identity exposure.
+              Report campus issues directly to the administration while keeping your information protected from other students.
             </p>
           </div>
 
