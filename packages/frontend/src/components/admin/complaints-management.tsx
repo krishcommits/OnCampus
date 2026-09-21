@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { adminApi, AdminComplaintItem, AdminComplaintDetail } from '../../lib/api-client';
+import { adminApi, AdminComplaintItem, AdminComplaintDetail, getClientAuthHeaders } from '../../lib/api-client';
 import { LoadingState } from '../ui/loading-state';
 import { ErrorState } from '../ui/error-state';
 import { AuthenticatedImage } from '../ui/authenticated-image';
@@ -31,6 +31,31 @@ export function ComplaintsManagement({ initialSearch = '' }: ComplaintsManagemen
   const [nextStatus, setNextStatus] = useState<string>('');
   const [resolutionNotes, setResolutionNotes] = useState('');
   const [isSubmittingStatus, setIsSubmittingStatus] = useState(false);
+
+  const handleDownloadMedia = async (mediaId: string, fileName: string) => {
+    try {
+      const authHeaders = await getClientAuthHeaders();
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      const res = await fetch(`${apiBase}/api/v1/media/${mediaId}/content`, {
+        headers: authHeaders,
+        credentials: 'include',
+      });
+      if (!res.ok) throw new Error(`Download failed: ${res.status}`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName || 'attachment';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      console.error('Download error:', err);
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+      window.open(`${apiBase}/api/v1/media/${mediaId}/content`, '_blank');
+    }
+  };
 
   const fetchComplaints = useCallback(async () => {
     setIsLoading(true);
@@ -556,12 +581,10 @@ export function ComplaintsManagement({ initialSearch = '' }: ComplaintsManagemen
                             }}
                           >
                             {isImage ? (
-                              <div style={{ width: '100%', height: '120px', backgroundColor: '#f8fafc', overflow: 'hidden' }}>
+                              <div style={{ width: '100%', height: '120px', backgroundColor: '#f8fafc', overflow: 'hidden', position: 'relative' }}>
                                 <AuthenticatedImage
                                   src={mediaUrl}
                                   alt={m.originalFileName}
-                                  className="w-full h-full"
-                                  thumbnailClassName="w-full h-full object-cover"
                                 />
                               </div>
                             ) : (
@@ -573,9 +596,28 @@ export function ComplaintsManagement({ initialSearch = '' }: ComplaintsManagemen
                               <p style={{ margin: 0, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={m.originalFileName}>
                                 {m.originalFileName}
                               </p>
-                              <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
-                                {(m.fileSizeBytes / 1024).toFixed(1)} KB
-                              </span>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '0.25rem' }}>
+                                <span style={{ fontSize: '0.7rem', color: '#64748b' }}>
+                                  {(m.fileSizeBytes / 1024).toFixed(1)} KB
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDownloadMedia(m.id, m.originalFileName)}
+                                  style={{
+                                    border: 'none',
+                                    background: 'none',
+                                    padding: 0,
+                                    fontSize: '0.7rem',
+                                    color: '#2563eb',
+                                    cursor: 'pointer',
+                                    fontWeight: 600,
+                                    textDecoration: 'underline',
+                                  }}
+                                  title={`Download ${m.originalFileName}`}
+                                >
+                                  Download ↗
+                                </button>
+                              </div>
                             </div>
                           </div>
                         );
