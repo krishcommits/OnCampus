@@ -71,6 +71,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     // Strict role protection: ADMIN
     if (user && userRole === 'ADMIN') {
       if (
+        request.nextUrl.pathname === '/' ||
         request.nextUrl.pathname === '/login' ||
         request.nextUrl.pathname === '/signup' ||
         request.nextUrl.pathname === '/verify-student-email' ||
@@ -99,17 +100,28 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
       return NextResponse.redirect(verifyUrl);
     }
 
-    // Authenticated users visiting /login, /signup, or /verify-student-email redirect by role
+    // Authenticated users visiting /, /login, /signup, or /verify-student-email redirect by role
     if (
       user &&
-      (request.nextUrl.pathname === '/login' ||
+      (request.nextUrl.pathname === '/' ||
+        request.nextUrl.pathname === '/login' ||
         request.nextUrl.pathname === '/signup' ||
         request.nextUrl.pathname === '/verify-student-email')
     ) {
+      if (userRole === 'ADMIN') {
+        const adminUrl = request.nextUrl.clone();
+        adminUrl.pathname = '/admin';
+        return NextResponse.redirect(adminUrl);
+      }
       if (isCampusVerified) {
         const dashboardUrl = request.nextUrl.clone();
         dashboardUrl.pathname = '/dashboard';
         return NextResponse.redirect(dashboardUrl);
+      }
+      if (request.nextUrl.pathname !== '/verify-student-email') {
+        const verifyUrl = request.nextUrl.clone();
+        verifyUrl.pathname = '/verify-student-email';
+        return NextResponse.redirect(verifyUrl);
       }
     }
 

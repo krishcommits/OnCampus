@@ -14,7 +14,7 @@ import {
   ReportTimelineResponse,
   ProgressNoteResponse,
 } from '@oncampus/shared';
-import { ApiError, getClientAuthHeaders } from './api-client';
+import { ApiError, getClientAuthHeaders, fetchWithTimeout } from './api-client';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -55,7 +55,7 @@ export const reportApi = {
     if (idempotencyKey) {
       headers['Idempotency-Key'] = idempotencyKey;
     }
-    const res = await fetch(`${API_BASE}/api/v1/reports`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/reports`, {
       method: 'POST',
       headers,
       credentials: 'include',
@@ -68,7 +68,7 @@ export const reportApi = {
   async listOwnReports(params?: ReportFilterQueryParams): Promise<ReportListResponse> {
     const authHeaders = await getClientAuthHeaders();
     const qs = buildQueryString(params);
-    const res = await fetch(`${API_BASE}/api/v1/reports${qs}`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/reports${qs}`, {
       method: 'GET',
       headers: authHeaders,
       credentials: 'include',
@@ -79,7 +79,7 @@ export const reportApi = {
   // 3. Get single report by ID
   async getReportById(id: string): Promise<SingleReportResponse> {
     const authHeaders = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/reports/${id}`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/reports/${id}`, {
       method: 'GET',
       headers: authHeaders,
       credentials: 'include',
@@ -90,7 +90,7 @@ export const reportApi = {
   // 4. Get report timeline
   async getReportTimeline(id: string): Promise<ReportTimelineResponse> {
     const authHeaders = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/reports/${id}/timeline`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/reports/${id}/timeline`, {
       method: 'GET',
       headers: authHeaders,
       credentials: 'include',

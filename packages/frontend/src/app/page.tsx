@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
@@ -8,16 +8,94 @@ import { useAuth } from '../context/auth-context';
 
 export default function HomePage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
+  const [hasAuthToken, setHasAuthToken] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const hash = window.location.hash || '';
+      const search = window.location.search || '';
+      return (
+        hash.includes('access_token=') ||
+        hash.includes('error=') ||
+        search.includes('code=') ||
+        search.includes('token_hash=')
+      );
+    }
+    return false;
+  });
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      const hash = window.location.hash;
       const search = window.location.search;
-      if (search && (search.includes('code=') || search.includes('token_hash=') || search.includes('error='))) {
-        router.replace(`/auth/callback${search}`);
+
+      // 1. If URL has hash tokens (e.g. #access_token=... from Supabase confirmation)
+      if (hash && (hash.includes('access_token=') || hash.includes('error='))) {
+        setHasAuthToken(true);
+        window.location.replace(`/auth/confirm${search}${hash}`);
+        return;
+      }
+
+      // 2. If URL has query tokens (e.g. ?code=... or ?token_hash=...)
+      if (
+        search &&
+        (search.includes('code=') || search.includes('token_hash=') || search.includes('error='))
+      ) {
+        setHasAuthToken(true);
+        window.location.replace(`/auth/callback${search}${hash}`);
+        return;
       }
     }
-  }, [router]);
+
+    if (!isLoading && user) {
+      const target = user.role === 'ADMIN' ? '/admin' : '/dashboard';
+      router.replace(target);
+    }
+  }, [user, isLoading, router]);
+
+  if (hasAuthToken || isLoading || user) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: '#ffffff',
+          fontFamily:
+            '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', marginBottom: '1.25rem' }}>
+          <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>
+            OnCampus
+          </span>
+          <span
+            style={{
+              display: 'inline-block',
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: '#10b981',
+              marginLeft: '2px',
+            }}
+          />
+        </div>
+        <div
+          style={{
+            width: '24px',
+            height: '24px',
+            border: '2.5px solid #e2e8f0',
+            borderTopColor: '#0f172a',
+            borderRadius: '50%',
+            animation: 'spin 0.6s linear infinite',
+          }}
+        />
+        <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg); } }` }} />
+      </div>
+    );
+  }
+
   return (
     <div
       style={{
@@ -163,7 +241,7 @@ export default function HomePage() {
         {/* Right Sign In Button */}
         <div>
           <Link
-            href={user ? (user.role === 'ADMIN' ? '/admin' : '/dashboard') : '/login'}
+            href="/login"
             style={{
               backgroundColor: '#000000',
               color: '#ffffff',
@@ -186,7 +264,7 @@ export default function HomePage() {
               e.currentTarget.style.transform = 'translateY(0)';
             }}
           >
-            {user ? (user.role === 'ADMIN' ? 'Admin Dashboard' : 'Dashboard') : 'Sign in'}
+            Sign in
           </Link>
         </div>
       </header>
@@ -252,7 +330,7 @@ export default function HomePage() {
 
           {/* Primary CTA */}
           <Link
-            href={user ? (user.role === 'ADMIN' ? '/admin' : '/reports/new') : '/login'}
+            href="/login?next=/reports/new"
             style={{
               backgroundColor: '#000000',
               color: '#ffffff',
@@ -277,7 +355,7 @@ export default function HomePage() {
               e.currentTarget.style.boxShadow = '0 4px 14px rgba(0, 0, 0, 0.14)';
             }}
           >
-            <span>{user?.role === 'ADMIN' ? 'Open Admin Dashboard' : 'File a complaint'}</span>
+            <span>File a complaint</span>
             <span style={{ fontSize: '1.125rem', lineHeight: 1 }}>&rarr;</span>
           </Link>
 

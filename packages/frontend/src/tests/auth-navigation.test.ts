@@ -136,4 +136,249 @@ describe('Auth Navigation Back Button Suite', () => {
       vi.unstubAllGlobals();
     });
   });
+
+  describe('Email Confirmation & Token Routing Rules', () => {
+    const resolveTokenRedirect = (url: { hash: string; search: string }): string | null => {
+      if (url.hash && (url.hash.includes('access_token=') || url.hash.includes('error='))) {
+        return `/auth/confirm${url.search}${url.hash}`;
+      }
+      if (
+        url.search &&
+        (url.search.includes('code=') ||
+          url.search.includes('token_hash=') ||
+          url.search.includes('error='))
+      ) {
+        return `/auth/callback${url.search}${url.hash}`;
+      }
+      return null;
+    };
+
+    const resolvePostConfirmDestination = (
+      role: 'ADMIN' | 'STUDENT' | 'STAFF',
+      rawNext?: string | null,
+    ): string => {
+      const safeNext =
+        rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') && rawNext !== '/'
+          ? rawNext
+          : '/dashboard';
+
+      if (role === 'ADMIN') {
+        return safeNext.startsWith('/admin') ? safeNext : '/admin';
+      }
+      return safeNext.startsWith('/admin') ? '/dashboard' : safeNext;
+    };
+
+    it('routes hash fragment access_token directly to /auth/confirm', () => {
+      const target = resolveTokenRedirect({
+        hash: '#access_token=test_tok&refresh_token=ref_tok&type=signup',
+        search: '',
+      });
+      expect(target).toBe('/auth/confirm#access_token=test_tok&refresh_token=ref_tok&type=signup');
+    });
+
+    it('routes PKCE code query to /auth/callback', () => {
+      const target = resolveTokenRedirect({
+        hash: '',
+        search: '?code=pkce_test_code&next=/dashboard',
+      });
+      expect(target).toBe('/auth/callback?code=pkce_test_code&next=/dashboard');
+    });
+
+    it('routes token_hash query to /auth/callback', () => {
+      const target = resolveTokenRedirect({
+        hash: '',
+        search: '?token_hash=otp_token_hash&type=signup',
+      });
+      expect(target).toBe('/auth/callback?token_hash=otp_token_hash&type=signup');
+    });
+
+    it('returns null when no auth tokens are present in URL', () => {
+      const target = resolveTokenRedirect({
+        hash: '',
+        search: '',
+      });
+      expect(target).toBeNull();
+    });
+
+    it('resolves STUDENT destination to /dashboard and prevents landing page fallback', () => {
+      expect(resolvePostConfirmDestination('STUDENT', '/')).toBe('/dashboard');
+      expect(resolvePostConfirmDestination('STUDENT', null)).toBe('/dashboard');
+      expect(resolvePostConfirmDestination('STUDENT', '/dashboard')).toBe('/dashboard');
+      expect(resolvePostConfirmDestination('STUDENT', '/reports/new')).toBe('/reports/new');
+      expect(resolvePostConfirmDestination('STUDENT', '/admin')).toBe('/dashboard');
+    });
+
+    it('resolves ADMIN destination to /admin and allows admin subpaths', () => {
+      expect(resolvePostConfirmDestination('ADMIN', '/')).toBe('/admin');
+      expect(resolvePostConfirmDestination('ADMIN', null)).toBe('/admin');
+      expect(resolvePostConfirmDestination('ADMIN', '/dashboard')).toBe('/admin');
+      expect(resolvePostConfirmDestination('ADMIN', '/admin/notices')).toBe('/admin/notices');
+    });
+  });
+
+  describe('Middleware Navigation & Role Boundary Rules', () => {
+    interface MiddlewareContext {
+      user: { id: string; email?: string } | null;
+      userRole?: string;
+      isCampusVerified: boolean;
+      pathname: string;
+    }
+
+    const evaluateMiddleware = (ctx: MiddlewareContext): { redirect?: string } => {
+      const isProtectedRoute =
+        ctx.pathname.startsWith('/dashboard') ||
+        ctx.pathname.startsWith('/admin') ||
+        ctx.pathname.startsWith('/change-password') ||
+        ctx.pathname.startsWith('/profile') ||
+        ctx.pathname.startsWith('/reports') ||
+        ctx.pathname.startsWith('/alerts');
+
+      if (!ctx.user && isProtectedRoute) {
+        return { redirect: `/login?next=${encodeURIComponent(ctx.pathname)}` };
+      }
+
+      if (ctx.user && ctx.userRole === 'ADMIN') {
+        if (
+          ctx.pathname === '/' ||
+          ctx.pathname === '/login' ||
+          ctx.pathname === '/signup' ||
+          ctx.pathname === '/verify-student-email' ||
+          ctx.pathname.startsWith('/dashboard')
+        ) {
+          return { redirect: '/admin' };
+        }
+        return {};
+      }
+
+      if (ctx.user && ctx.pathname.startsWith('/admin') && ctx.userRole === 'STUDENT') {
+        return { redirect: '/dashboard' };
+      }
+
+      if (ctx.user && isProtectedRoute && !ctx.isCampusVerified && !ctx.pathname.startsWith('/admin')) {
+        return { redirect: '/verify-student-email' };
+      }
+
+      if (
+        ctx.user &&
+        (ctx.pathname === '/' ||
+          ctx.pathname === '/login' ||
+          ctx.pathname === '/signup' ||
+          ctx.pathname === '/verify-student-email')
+      ) {
+        if (ctx.userRole === 'ADMIN') {
+          return { redirect: '/admin' };
+        }
+        if (ctx.isCampusVerified) {
+          return { redirect: '/dashboard' };
+        }
+        if (ctx.pathname !== '/verify-student-email') {
+          return { redirect: '/verify-student-email' };
+        }
+      }
+
+      if (!ctx.user && ctx.pathname === '/verify-student-email') {
+        return { redirect: '/login' };
+      }
+
+      return {};
+    };
+
+    it('unauthenticated visitor on /dashboard is redirected to /login with next param', () => {
+      const result = evaluateMiddleware({
+        user: null,
+        isCampusVerified: false,
+        pathname: '/dashboard',
+      });
+      expect(result.redirect).toBe('/login?next=%2Fdashboard');
+    });
+
+    it('authenticated campus-verified student visiting / is redirected to /dashboard', () => {
+      const result = evaluateMiddleware({
+        user: { id: 'u1', email: 'student@am.students.amrita.edu' },
+        userRole: 'STUDENT',
+        isCampusVerified: true,
+        pathname: '/',
+      });
+      expect(result.redirect).toBe('/dashboard');
+    });
+
+    it('authenticated campus-verified student visiting /login is redirected to /dashboard', () => {
+      const result = evaluateMiddleware({
+        user: { id: 'u1', email: 'student@am.students.amrita.edu' },
+        userRole: 'STUDENT',
+        isCampusVerified: true,
+        pathname: '/login',
+      });
+      expect(result.redirect).toBe('/dashboard');
+    });
+
+    it('authenticated campus-verified student visiting /signup is redirected to /dashboard', () => {
+      const result = evaluateMiddleware({
+        user: { id: 'u1', email: 'student@am.students.amrita.edu' },
+        userRole: 'STUDENT',
+        isCampusVerified: true,
+        pathname: '/signup',
+      });
+      expect(result.redirect).toBe('/dashboard');
+    });
+
+    it('authenticated student attempting to access /admin is deflected to /dashboard', () => {
+      const result = evaluateMiddleware({
+        user: { id: 'u1', email: 'student@am.students.amrita.edu' },
+        userRole: 'STUDENT',
+        isCampusVerified: true,
+        pathname: '/admin',
+      });
+      expect(result.redirect).toBe('/dashboard');
+    });
+
+    it('authenticated admin visiting /dashboard is redirected to /admin', () => {
+      const result = evaluateMiddleware({
+        user: { id: 'a1', email: 'admin@amrita.edu' },
+        userRole: 'ADMIN',
+        isCampusVerified: true,
+        pathname: '/dashboard',
+      });
+      expect(result.redirect).toBe('/admin');
+    });
+
+    it('authenticated unverified OAuth user visiting / is redirected to /verify-student-email', () => {
+      const result = evaluateMiddleware({
+        user: { id: 'o1', email: 'personal@gmail.com' },
+        userRole: undefined,
+        isCampusVerified: false,
+        pathname: '/',
+      });
+      expect(result.redirect).toBe('/verify-student-email');
+    });
+
+    it('authenticated unverified OAuth user visiting /login is redirected to /verify-student-email', () => {
+      const result = evaluateMiddleware({
+        user: { id: 'o1', email: 'personal@gmail.com' },
+        userRole: undefined,
+        isCampusVerified: false,
+        pathname: '/login',
+      });
+      expect(result.redirect).toBe('/verify-student-email');
+    });
+
+    it('authenticated unverified OAuth user visiting /verify-student-email stays on the page', () => {
+      const result = evaluateMiddleware({
+        user: { id: 'o1', email: 'personal@gmail.com' },
+        userRole: undefined,
+        isCampusVerified: false,
+        pathname: '/verify-student-email',
+      });
+      expect(result.redirect).toBeUndefined();
+    });
+
+    it('public unauthenticated visitor accessing / renders landing page without redirect', () => {
+      const result = evaluateMiddleware({
+        user: null,
+        isCampusVerified: false,
+        pathname: '/',
+      });
+      expect(result.redirect).toBeUndefined();
+    });
+  });
 });

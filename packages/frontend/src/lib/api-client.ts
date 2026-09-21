@@ -27,6 +27,43 @@ export async function getClientAuthHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
+export function fetchWithTimeout(
+  url: string,
+  options: RequestInit = {},
+  timeoutMs: number = 20000,
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => {
+    controller.abort(new DOMException('Request timed out', 'TimeoutError'));
+  }, timeoutMs);
+
+  let signal: AbortSignal;
+  if (options.signal) {
+    if (typeof AbortSignal.any === 'function') {
+      signal = AbortSignal.any([options.signal, controller.signal]);
+    } else {
+      signal = controller.signal;
+      if (options.signal.aborted) {
+        controller.abort(options.signal.reason);
+      } else {
+        options.signal.addEventListener(
+          'abort',
+          () => {
+            controller.abort(options.signal?.reason);
+          },
+          { once: true },
+        );
+      }
+    }
+  } else {
+    signal = controller.signal;
+  }
+
+  return fetch(url, { ...options, signal }).finally(() => {
+    clearTimeout(timeoutId);
+  });
+}
+
 export class ApiError extends Error {
   code: string;
   details?: Record<string, unknown>;
@@ -54,7 +91,7 @@ async function handleResponse<T>(res: Response): Promise<T> {
 
 export const authApi = {
   async register(payload: RegisterRequest): Promise<AuthResponse> {
-    const res = await fetch(`${API_BASE}/api/v1/auth/register`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -64,7 +101,7 @@ export const authApi = {
   },
 
   async login(payload: LoginRequest): Promise<AuthResponse> {
-    const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -74,7 +111,7 @@ export const authApi = {
   },
 
   async logout(): Promise<{ data: { success: boolean; message: string } }> {
-    const res = await fetch(`${API_BASE}/api/v1/auth/logout`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/auth/logout`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -86,8 +123,11 @@ export const authApi = {
     const headers: Record<string, string> = {};
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
+    } else {
+      const authHeaders = await getClientAuthHeaders();
+      Object.assign(headers, authHeaders);
     }
-    const res = await fetch(`${API_BASE}/api/v1/auth/me`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/auth/me`, {
       method: 'GET',
       headers,
       credentials: 'include',
@@ -109,8 +149,11 @@ export const authApi = {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     if (payload.accessToken) {
       headers['Authorization'] = `Bearer ${payload.accessToken}`;
+    } else {
+      const authHeaders = await getClientAuthHeaders();
+      Object.assign(headers, authHeaders);
     }
-    const res = await fetch(`${API_BASE}/api/v1/auth/sync-student`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/auth/sync-student`, {
       method: 'POST',
       headers,
       credentials: 'include',
@@ -120,7 +163,7 @@ export const authApi = {
   },
 
   async forgotPassword(payload: ForgotPasswordRequest): Promise<{ data: { message: string } }> {
-    const res = await fetch(`${API_BASE}/api/v1/auth/forgot-password`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/auth/forgot-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -129,7 +172,7 @@ export const authApi = {
   },
 
   async resetPassword(payload: ResetPasswordRequest): Promise<{ data: { message: string } }> {
-    const res = await fetch(`${API_BASE}/api/v1/auth/reset-password`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/auth/reset-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -138,7 +181,7 @@ export const authApi = {
   },
 
   async verifyEmail(payload: VerifyEmailRequest): Promise<{ data: { message: string } }> {
-    const res = await fetch(`${API_BASE}/api/v1/auth/verify-email`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/auth/verify-email`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -158,8 +201,11 @@ export const authApi = {
     const headers: Record<string, string> = {};
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
+    } else {
+      const authHeaders = await getClientAuthHeaders();
+      Object.assign(headers, authHeaders);
     }
-    const res = await fetch(`${API_BASE}/api/v1/auth/oauth-status`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/auth/oauth-status`, {
       method: 'GET',
       headers,
       credentials: 'include',

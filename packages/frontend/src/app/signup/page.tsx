@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/auth-context';
@@ -8,7 +8,7 @@ import { safeAuthBack } from '../../lib/utils';
 
 export default function SignupPage() {
   const router = useRouter();
-  const { register, signInWithOAuth } = useAuth();
+  const { user, isLoading: authLoading, register, signInWithOAuth } = useAuth();
 
   const [fullName, setFullName] = useState('');
   const [institution, setInstitution] = useState('');
@@ -21,6 +21,13 @@ export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      const target = user.role === 'ADMIN' ? '/admin' : '/dashboard';
+      router.replace(target);
+    }
+  }, [user, router]);
 
   const handleOAuth = async (provider: 'google' = 'google') => {
     if (isLoading) return;
@@ -134,6 +141,54 @@ export default function SignupPage() {
   const handleBack = () => {
     safeAuthBack(router, '/');
   };
+
+  const hasAuthCookie =
+    typeof document !== 'undefined' &&
+    document.cookie.includes('oncampus_user_role=');
+
+  if (user || (authLoading && hasAuthCookie)) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: '#ffffff',
+          fontFamily:
+            '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', marginBottom: '1.25rem' }}>
+          <span style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.03em' }}>
+            OnCampus
+          </span>
+          <span
+            style={{
+              display: 'inline-block',
+              width: '8px',
+              height: '8px',
+              borderRadius: '50%',
+              backgroundColor: '#10b981',
+              marginLeft: '2px',
+            }}
+          />
+        </div>
+        <div
+          style={{
+            width: '24px',
+            height: '24px',
+            border: '2.5px solid #e2e8f0',
+            borderTopColor: '#0f172a',
+            borderRadius: '50%',
+            animation: 'spin 0.6s linear infinite',
+          }}
+        />
+        <style dangerouslySetInnerHTML={{ __html: `@keyframes spin { to { transform: rotate(360deg); } }` }} />
+      </div>
+    );
+  }
 
   return (
     <div

@@ -26,7 +26,10 @@ function ConfirmHandler() {
     const supabase = createClient();
 
     const rawNext = searchParams.get('next') || '/dashboard';
-    const safeNext = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/dashboard';
+    const safeNext =
+      rawNext.startsWith('/') && !rawNext.startsWith('//') && rawNext !== '/'
+        ? rawNext
+        : '/dashboard';
     const linkingTicket = searchParams.get('linking_ticket');
 
     let queryError = searchParams.get('error') || searchParams.get('error_code');
@@ -224,11 +227,6 @@ function ConfirmHandler() {
         if (typeof document !== 'undefined') {
           document.cookie =
             'oncampus_campus_verified=true; path=/; max-age=31536000; SameSite=Lax';
-          if (verifiedSession.access_token) {
-            document.cookie = `oncampus_access_token=${encodeURIComponent(
-              verifiedSession.access_token,
-            )}; path=/; max-age=31536000; SameSite=Lax`;
-          }
         }
 
         // 8. Process linking or student profile sync
@@ -260,38 +258,68 @@ function ConfirmHandler() {
             console.warn('Campus verified metadata update notice:', updateErr);
           }
 
+          if (typeof document !== 'undefined') {
+            document.cookie =
+              'oncampus_campus_verified=true; path=/; max-age=31536000; SameSite=Lax';
+            document.cookie =
+              'oncampus_user_role=STUDENT; path=/; max-age=31536000; SameSite=Lax';
+          }
+
           if (isMounted) {
             setStatusMessage('Campus email verified! Entering dashboard...');
+            const target = safeNext.startsWith('/admin') ? '/dashboard' : safeNext;
             if (typeof window !== 'undefined') {
-              window.location.replace(safeNext);
+              window.location.replace(target);
             } else {
-              router.replace(safeNext);
+              router.replace(target);
             }
           }
           return;
         }
 
-        // Standard student sync for email/password signup
+        // Standard student sync & role resolution for email/password signup
+        let resolvedRole: 'ADMIN' | 'STUDENT' | 'STAFF' = 'STUDENT';
         try {
           const user = verifiedSession.user;
           const meta = (user.user_metadata || {}) as Record<string, string>;
-          await authApi.syncStudent({
+          const syncRes = await authApi.syncStudent({
             accessToken: verifiedSession.access_token,
             providerSubjectId: user.id,
             email: user.email || '',
             fullName: meta.full_name || meta.name || '',
             institution: meta.institution,
           });
+          if (syncRes?.data?.user?.role) {
+            resolvedRole = syncRes.data.user.role;
+          }
         } catch (syncErr) {
           console.warn('Student sync notice:', syncErr);
+          try {
+            const meRes = await authApi.getMe(verifiedSession.access_token);
+            if (meRes?.data?.user?.role) {
+              resolvedRole = meRes.data.user.role;
+            }
+          } catch (meErr) {
+            console.warn('getMe fallback notice:', meErr);
+          }
         }
+
+        if (typeof document !== 'undefined') {
+          document.cookie = `oncampus_user_role=${resolvedRole}; path=/; max-age=31536000; SameSite=Lax`;
+          document.cookie = 'oncampus_campus_verified=true; path=/; max-age=31536000; SameSite=Lax';
+        }
+
+        const targetDestination =
+          resolvedRole === 'ADMIN'
+            ? safeNext.startsWith('/admin') ? safeNext : '/admin'
+            : safeNext.startsWith('/admin') ? '/dashboard' : safeNext;
 
         if (isMounted) {
           setStatusMessage('Confirmed! Entering dashboard...');
           if (typeof window !== 'undefined') {
-            window.location.replace(safeNext);
+            window.location.replace(targetDestination);
           } else {
-            router.replace(safeNext);
+            router.replace(targetDestination);
           }
         }
       } catch (err) {

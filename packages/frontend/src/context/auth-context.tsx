@@ -1,6 +1,14 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  useMemo,
+  useRef,
+} from 'react';
 import { AuthUser, LoginRequest, RegisterRequest } from '@oncampus/shared';
 import { authApi } from '../lib/api-client';
 import { createClient } from '../lib/supabase/client';
@@ -59,24 +67,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const supabase = useMemo(() => createClient(), []);
 
-  const refreshUser = useCallback(async () => {
-    try {
-      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-      const session = sessionData?.session;
+  const inFlightRefreshRef = useRef<Promise<AuthUser | null> | null>(null);
 
-      if (sessionError || !session) {
-        // Fallback: check if backend session cookie exists
-        try {
-          const res = await authApi.getMe();
-          setUser(res.data.user);
-          return;
-        } catch {
+  const refreshUser = useCallback(async (): Promise<void> => {
+    if (inFlightRefreshRef.current) {
+      await inFlightRefreshRef.current;
+      return;
+    }
+
+    const refreshPromise = (async (): Promise<AuthUser | null> => {
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        const session = sessionData?.session;
+
+        if (sessionError || !session) {
           if (
             process.env.NODE_ENV === 'development' &&
             typeof document !== 'undefined' &&
             document.cookie.includes('oncampus_dev_preview=true')
           ) {
-            setUser({
+            const devUser: AuthUser = {
               id: '01a096cf-944b-7be1-8c4d-93f5350d7c50',
               email: 'am.sc.u4cse26044@am.students.amrita.edu',
               fullName: 'A S Krishnajith',
@@ -92,70 +102,67 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               departmentMemberships: [],
               departmentScopes: [],
               createdAt: new Date().toISOString(),
-            });
-            return;
+            };
+            setUser(devUser);
+            return devUser;
           }
           setUser(null);
-          return;
+          return null;
         }
-      }
 
-      // 1. Try to retrieve existing OnCampus profile first using the access token
-      try {
-        const res = await authApi.getMe(session.access_token);
-        if (res.data?.user) {
-          setUser(res.data.user);
-          if (typeof document !== 'undefined') {
-            document.cookie = `oncampus_user_role=${res.data.user.role}; Path=/; max-age=31536000; SameSite=Lax`;
-            if (res.data.user.role === 'ADMIN') {
-              document.cookie = 'oncampus_campus_verified=true; Path=/; max-age=31536000; SameSite=Lax';
-            }
-          }
-          return;
-        }
-      } catch {
-        // Fall through to domain/linking verification if profile does not yet exist
-      }
-
-      // Check if user has an authorized campus email or is campus verified
-      const userEmail = session.user.email?.toLowerCase().trim() || '';
-      const isAmritaDomain =
-        userEmail.endsWith('@am.students.amrita.edu') ||
-        userEmail.endsWith('.amrita.edu') ||
-        userEmail === 'amrita.edu';
-      const isCampusVerified = isAmritaDomain || session.user.user_metadata?.campus_verified === true;
-
-      // 2. If not campus verified, check if already linked in backend
-      if (!isCampusVerified) {
+        // 1. Try to retrieve existing OnCampus profile using the access token
+        let userProfile: AuthUser | null = null;
         try {
-          const statusRes = await authApi.checkOAuthStatus(session.access_token);
-          if (statusRes.data.linked && statusRes.data.user) {
-            setUser(statusRes.data.user);
-            if (typeof document !== 'undefined') {
-              document.cookie = `oncampus_user_role=${statusRes.data.user.role}; Path=/; max-age=31536000; SameSite=Lax`;
-              if (statusRes.data.user.role === 'ADMIN') {
-                document.cookie = 'oncampus_campus_verified=true; Path=/; max-age=31536000; SameSite=Lax';
-              }
-            }
-            return;
+          const res = await authApi.getMe(session.access_token);
+          if (res.data?.user) {
+            userProfile = res.data.user;
           }
         } catch {
-          // Unlinked OAuth user
+          // Profile does not yet exist in backend (e.g. brand new user)
         }
-        // Do NOT sign out the OAuth session, but do NOT set student user either
-        setUser(null);
-        return;
-      }
 
-      // 3. Campus verified user: retrieve OnCampus profile using the access token
-      try {
-        const res = await authApi.getMe(session.access_token);
-        setUser(res.data.user);
-        if (typeof document !== 'undefined' && res.data.user) {
-          document.cookie = `oncampus_user_role=${res.data.user.role}; Path=/; SameSite=Lax`;
+        if (userProfile) {
+          setUser(userProfile);
+          if (typeof document !== 'undefined') {
+            document.cookie = `oncampus_user_role=${userProfile.role}; Path=/; max-age=31536000; SameSite=Lax`;
+            document.cookie = 'oncampus_campus_verified=true; Path=/; max-age=31536000; SameSite=Lax';
+          }
+          return userProfile;
         }
-      } catch {
-        // Auto-sync or fallback to Supabase session metadata
+
+        // 2. Profile not found in backend: check if authorized campus domain or already linked
+        const userEmail = session.user.email?.toLowerCase().trim() || '';
+        const isAmritaDomain =
+          userEmail.endsWith('@am.students.amrita.edu') ||
+          userEmail.endsWith('.amrita.edu') ||
+          userEmail === 'amrita.edu';
+        const isCampusVerified =
+          isAmritaDomain ||
+          session.user.user_metadata?.campus_verified === true ||
+          (typeof document !== 'undefined' &&
+            document.cookie.includes('oncampus_campus_verified=true'));
+
+        if (!isCampusVerified) {
+          try {
+            const statusRes = await authApi.checkOAuthStatus(session.access_token);
+            if (statusRes.data.linked && statusRes.data.user) {
+              const linkedUser = statusRes.data.user;
+              setUser(linkedUser);
+              if (typeof document !== 'undefined') {
+                document.cookie = `oncampus_user_role=${linkedUser.role}; Path=/; max-age=31536000; SameSite=Lax`;
+                document.cookie = 'oncampus_campus_verified=true; Path=/; max-age=31536000; SameSite=Lax';
+              }
+              return linkedUser;
+            }
+          } catch {
+            // Unlinked OAuth user
+          }
+          // Do NOT sign out the OAuth session, but do NOT set student user either
+          setUser(null);
+          return null;
+        }
+
+        // 3. Campus verified new user: sync student profile (DO NOT call getMe() a second time!)
         const { data: userData } = await supabase.auth.getUser();
         if (userData?.user) {
           const meta = (userData.user.user_metadata || {}) as Record<string, string>;
@@ -167,27 +174,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               fullName: meta.full_name || meta.name || '',
               institution: meta.institution,
             });
-            setUser(synced.data.user);
+            const syncedUser = synced.data.user;
+            setUser(syncedUser);
+            if (typeof document !== 'undefined') {
+              document.cookie = `oncampus_user_role=${syncedUser.role}; Path=/; max-age=31536000; SameSite=Lax`;
+              document.cookie = 'oncampus_campus_verified=true; Path=/; max-age=31536000; SameSite=Lax';
+            }
+            return syncedUser;
           } catch {
             // Fallback: construct authenticated student from active session
-            setUser(
-              createFallbackAuthUser(
-                userData.user.id,
-                userEmail,
-                meta.full_name || meta.name || userEmail.split('@')[0],
-                meta.institution,
-              ),
+            const fallbackUser = createFallbackAuthUser(
+              userData.user.id,
+              userEmail,
+              meta.full_name || meta.name || userEmail.split('@')[0],
+              meta.institution,
             );
+            setUser(fallbackUser);
+            if (typeof document !== 'undefined') {
+              document.cookie = `oncampus_user_role=${fallbackUser.role}; Path=/; max-age=31536000; SameSite=Lax`;
+              document.cookie = 'oncampus_campus_verified=true; Path=/; max-age=31536000; SameSite=Lax';
+            }
+            return fallbackUser;
           }
         } else {
           setUser(null);
+          return null;
         }
+      } catch {
+        setUser(null);
+        return null;
+      } finally {
+        setIsLoading(false);
+        inFlightRefreshRef.current = null;
       }
-    } catch {
-      setUser(null);
-    } finally {
-      setIsLoading(false);
-    }
+    })();
+
+    inFlightRefreshRef.current = refreshPromise;
+    await refreshPromise;
   }, [supabase]);
 
   useEffect(() => {
@@ -265,7 +288,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (typeof document !== 'undefined' && authenticatedUser) {
-        document.cookie = `oncampus_user_role=${authenticatedUser.role}; Path=/; SameSite=Lax`;
+        document.cookie = `oncampus_user_role=${authenticatedUser.role}; Path=/; max-age=31536000; SameSite=Lax`;
+        document.cookie = 'oncampus_campus_verified=true; Path=/; max-age=31536000; SameSite=Lax';
       }
       return authenticatedUser;
     } catch (err) {
@@ -447,6 +471,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       if (typeof document !== 'undefined') {
         document.cookie = 'oncampus_user_role=; Path=/; Max-Age=0; SameSite=Lax';
+        document.cookie = 'oncampus_campus_verified=; Path=/; Max-Age=0; SameSite=Lax';
       }
       await supabase.auth.signOut();
       await authApi.logout();
