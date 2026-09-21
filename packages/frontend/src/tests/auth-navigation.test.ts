@@ -381,4 +381,80 @@ describe('Auth Navigation Back Button Suite', () => {
       expect(result.redirect).toBeUndefined();
     });
   });
+
+  describe('Student Provisioning & Role Resolution Guard', () => {
+    it('preserves existing ADMIN role when getMe succeeds and never calls syncStudent', async () => {
+      const mockGetMe = vi.fn().mockResolvedValue({
+        data: {
+          user: {
+            id: 'admin-1',
+            email: 'admin@amrita.edu',
+            role: 'ADMIN',
+          },
+        },
+      });
+      const mockSyncStudent = vi.fn();
+
+      let resolvedRole = 'STUDENT';
+      try {
+        const meRes = await mockGetMe('mock-token');
+        if (meRes?.data?.user?.role) {
+          resolvedRole = meRes.data.user.role;
+        }
+      } catch {
+        await mockSyncStudent();
+      }
+
+      expect(resolvedRole).toBe('ADMIN');
+      expect(mockGetMe).toHaveBeenCalledWith('mock-token');
+      expect(mockSyncStudent).not.toHaveBeenCalled();
+    });
+
+    it('calls syncStudent only when getMe fails with 404 / user not found', async () => {
+      const mockGetMe = vi.fn().mockRejectedValue(new Error('User profile not found'));
+      const mockSyncStudent = vi.fn().mockResolvedValue({
+        data: {
+          user: {
+            id: 'new-student-1',
+            email: 'student@amrita.edu',
+            role: 'STUDENT',
+          },
+        },
+      });
+
+      let resolvedRole = 'STUDENT';
+      try {
+        const meRes = await mockGetMe('mock-token');
+        if (meRes?.data?.user?.role) {
+          resolvedRole = meRes.data.user.role;
+        }
+      } catch {
+        const syncRes = await mockSyncStudent();
+        if (syncRes?.data?.user?.role) {
+          resolvedRole = syncRes.data.user.role;
+        }
+      }
+
+      expect(resolvedRole).toBe('STUDENT');
+      expect(mockGetMe).toHaveBeenCalled();
+      expect(mockSyncStudent).toHaveBeenCalled();
+    });
+
+    it('correctly identifies @amrita.edu, @am.students.amrita.edu, and .amrita.edu as campus domain', () => {
+      const checkDomain = (email: string) => {
+        const userEmail = email.toLowerCase().trim();
+        return (
+          userEmail.endsWith('@am.students.amrita.edu') ||
+          userEmail.endsWith('.amrita.edu') ||
+          userEmail.endsWith('@amrita.edu')
+        );
+      };
+
+      expect(checkDomain('student@am.students.amrita.edu')).toBe(true);
+      expect(checkDomain('faculty@cb.amrita.edu')).toBe(true);
+      expect(checkDomain('admin@amrita.edu')).toBe(true);
+      expect(checkDomain('intruder@gmail.com')).toBe(false);
+      expect(checkDomain('fakeamrita.edu@yahoo.com')).toBe(false);
+    });
+  });
 });

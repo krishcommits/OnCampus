@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { AuthGuard } from '../../../components/auth-guard';
 import { AppShell } from '../../../components/shell/app-shell';
+import { useAuth } from '../../../context/auth-context';
 import { reportApi } from '../../../lib/report-client';
 import { taxonomyApi, locationsApi } from '../../../lib/api-client';
 import { mediaApi } from '../../../lib/taxonomy-client';
@@ -45,12 +46,21 @@ interface RoomOption {
 }
 
 export default function NewReportPage() {
+  const { user, isLoading: authLoading } = useAuth();
+
   // Reference data state
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [priorities, setPriorities] = useState<PriorityOption[]>([]);
   const [buildings, setBuildings] = useState<BuildingOption[]>([]);
   const [floors, setFloors] = useState<FloorOption[]>([]);
   const [rooms, setRooms] = useState<RoomOption[]>([]);
+
+  // Loading & error states for reference data
+  const [isLoadingRefData, setIsLoadingRefData] = useState(false);
+  const [refDataError, setRefDataError] = useState<string | null>(null);
+  const [isLoadingFloors, setIsLoadingFloors] = useState(false);
+  const [isLoadingRooms, setIsLoadingRooms] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   // Selection states
   const [selectedCampusId, setSelectedCampusId] = useState('');
@@ -74,47 +84,62 @@ export default function NewReportPage() {
     status: string;
   } | null>(null);
 
-  // Load initial reference data
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const [catRes, priRes, campRes] = await Promise.all([
-          taxonomyApi.getCategories().catch(() => ({ data: [] })),
-          taxonomyApi.getPriorities().catch(() => ({ data: [] })),
-          locationsApi.getCampuses().catch(() => ({ data: [] })),
-        ]);
+  // Load initial reference data once authenticated
+  const loadInitialData = useCallback(async () => {
+    setIsLoadingRefData(true);
+    setRefDataError(null);
+    try {
+      const [catRes, priRes, campRes] = await Promise.all([
+        taxonomyApi.getCategories(),
+        taxonomyApi.getPriorities(),
+        locationsApi.getCampuses(),
+      ]);
 
-        setCategories(catRes.data || []);
-        if (catRes.data?.length > 0) setSelectedCategoryId(catRes.data[0].id);
+      const catList = catRes.data || [];
+      setCategories(catList);
+      if (catList.length > 0) setSelectedCategoryId(catList[0].id);
 
-        setPriorities(priRes.data || []);
-        const defaultPri = priRes.data?.find((p) => p.code === 'MEDIUM') || priRes.data?.[0];
-        if (defaultPri) setSelectedPriorityId(defaultPri.id);
+      const priList = priRes.data || [];
+      setPriorities(priList);
+      const defaultPri = priList.find((p) => p.code === 'MEDIUM') || priList[0];
+      if (defaultPri) setSelectedPriorityId(defaultPri.id);
 
-        if (campRes.data?.length > 0) {
-          const campId = campRes.data[0].id;
-          setSelectedCampusId(campId);
-          // Load buildings for primary campus
-          const bldRes = await locationsApi.getBuildings(campId).catch(() => ({ data: [] }));
-          setBuildings(bldRes.data || []);
-          if (bldRes.data?.length > 0) {
-            setSelectedBuildingId(bldRes.data[0].id);
-            const flrRes = await locationsApi.getFloors(bldRes.data[0].id).catch(() => ({ data: [] }));
-            setFloors(flrRes.data || []);
-            if (flrRes.data?.length > 0) {
-              setSelectedFloorId(flrRes.data[0].id);
-              const rmRes = await locationsApi.getRooms(flrRes.data[0].id).catch(() => ({ data: [] }));
-              setRooms(rmRes.data || []);
-              if (rmRes.data?.length > 0) setSelectedRoomId(rmRes.data[0].id);
-            }
+      const campList = campRes.data || [];
+      if (campList.length > 0) {
+        const campId = campList[0].id;
+        setSelectedCampusId(campId);
+        const bldRes = await locationsApi.getBuildings(campId);
+        const bldList = bldRes.data || [];
+        setBuildings(bldList);
+        if (bldList.length > 0) {
+          setSelectedBuildingId(bldList[0].id);
+          const flrRes = await locationsApi.getFloors(bldList[0].id);
+          const flrList = flrRes.data || [];
+          setFloors(flrList);
+          if (flrList.length > 0) {
+            setSelectedFloorId(flrList[0].id);
+            const rmRes = await locationsApi.getRooms(flrList[0].id);
+            const rmList = rmRes.data || [];
+            setRooms(rmList);
+            if (rmList.length > 0) setSelectedRoomId(rmList[0].id);
           }
         }
-      } catch (err) {
-        console.warn('Reference taxonomy load warning:', err);
       }
+      hasLoadedRef.current = true;
+    } catch (err) {
+      console.warn('Reference taxonomy load warning:', err);
+      const msg = err instanceof Error ? err.message : 'Unable to load complaint form options';
+      setRefDataError(msg);
+    } finally {
+      setIsLoadingRefData(false);
     }
-    loadData();
   }, []);
+
+  useEffect(() => {
+    if (authLoading || !user) return;
+    if (hasLoadedRef.current) return;
+    loadInitialData();
+  }, [authLoading, user, loadInitialData]);
 
   // Handle building change
   const handleBuildingChange = async (buildingId: string) => {
@@ -125,17 +150,27 @@ export default function NewReportPage() {
     setRooms([]);
     if (!buildingId) return;
 
+    setIsLoadingFloors(true);
     try {
       const flrRes = await locationsApi.getFloors(buildingId);
-      setFloors(flrRes.data || []);
-      if (flrRes.data?.length > 0) {
-        setSelectedFloorId(flrRes.data[0].id);
-        const rmRes = await locationsApi.getRooms(flrRes.data[0].id);
-        setRooms(rmRes.data || []);
-        if (rmRes.data?.length > 0) setSelectedRoomId(rmRes.data[0].id);
+      const flrList = flrRes.data || [];
+      setFloors(flrList);
+      if (flrList.length > 0) {
+        setSelectedFloorId(flrList[0].id);
+        setIsLoadingRooms(true);
+        try {
+          const rmRes = await locationsApi.getRooms(flrList[0].id);
+          const rmList = rmRes.data || [];
+          setRooms(rmList);
+          if (rmList.length > 0) setSelectedRoomId(rmList[0].id);
+        } finally {
+          setIsLoadingRooms(false);
+        }
       }
     } catch (err) {
       console.warn('Floor fetch error:', err);
+    } finally {
+      setIsLoadingFloors(false);
     }
   };
 
@@ -146,12 +181,16 @@ export default function NewReportPage() {
     setRooms([]);
     if (!floorId) return;
 
+    setIsLoadingRooms(true);
     try {
       const rmRes = await locationsApi.getRooms(floorId);
-      setRooms(rmRes.data || []);
-      if (rmRes.data?.length > 0) setSelectedRoomId(rmRes.data[0].id);
+      const rmList = rmRes.data || [];
+      setRooms(rmList);
+      if (rmList.length > 0) setSelectedRoomId(rmList[0].id);
     } catch (err) {
       console.warn('Room fetch error:', err);
+    } finally {
+      setIsLoadingRooms(false);
     }
   };
 
@@ -453,6 +492,48 @@ export default function NewReportPage() {
                 </p>
               </div>
 
+              {refDataError && (
+                <div
+                  style={{
+                    padding: '0.875rem 1rem',
+                    borderRadius: '0.75rem',
+                    backgroundColor: '#fff7ed',
+                    border: '1px solid #fed7aa',
+                    color: '#9a3412',
+                    fontSize: '0.875rem',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <AlertCircleIcon size={18} />
+                    <span>Unable to load complaint form options. ({refDataError})</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hasLoadedRef.current = false;
+                      loadInitialData();
+                    }}
+                    style={{
+                      padding: '0.375rem 0.75rem',
+                      backgroundColor: '#ea580c',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '0.375rem',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Retry Loading
+                  </button>
+                </div>
+              )}
+
               {errorMessage && (
                 <div
                   style={{
@@ -520,6 +601,7 @@ export default function NewReportPage() {
                         value={selectedCategoryId}
                         onChange={(e) => setSelectedCategoryId(e.target.value)}
                         required
+                        disabled={isLoadingRefData || categories.length === 0}
                         style={{
                           width: '100%',
                           padding: '0.75rem 2rem 0.75rem 1rem',
@@ -527,15 +609,23 @@ export default function NewReportPage() {
                           border: '1px solid #d1d5db',
                           fontSize: '0.9375rem',
                           outline: 'none',
-                          backgroundColor: '#f9fafb',
+                          backgroundColor: isLoadingRefData ? '#f3f4f6' : '#f9fafb',
                           appearance: 'none',
                         }}
                       >
-                        {categories.map((cat) => (
-                          <option key={cat.id} value={cat.id}>
-                            {cat.name}
-                          </option>
-                        ))}
+                        {isLoadingRefData ? (
+                          <option value="">Loading categories...</option>
+                        ) : refDataError ? (
+                          <option value="">Failed to load categories</option>
+                        ) : categories.length === 0 ? (
+                          <option value="">No categories available</option>
+                        ) : (
+                          categories.map((cat) => (
+                            <option key={cat.id} value={cat.id}>
+                              {cat.name}
+                            </option>
+                          ))
+                        )}
                       </select>
                       <div
                         style={{
@@ -565,6 +655,7 @@ export default function NewReportPage() {
                         id="report-priority"
                         value={selectedPriorityId}
                         onChange={(e) => setSelectedPriorityId(e.target.value)}
+                        disabled={isLoadingRefData || priorities.length === 0}
                         style={{
                           width: '100%',
                           padding: '0.75rem 2rem 0.75rem 1rem',
@@ -572,15 +663,23 @@ export default function NewReportPage() {
                           border: '1px solid #d1d5db',
                           fontSize: '0.9375rem',
                           outline: 'none',
-                          backgroundColor: '#f9fafb',
+                          backgroundColor: isLoadingRefData ? '#f3f4f6' : '#f9fafb',
                           appearance: 'none',
                         }}
                       >
-                        {priorities.map((pri) => (
-                          <option key={pri.id} value={pri.id}>
-                            {pri.name}
-                          </option>
-                        ))}
+                        {isLoadingRefData ? (
+                          <option value="">Loading priorities...</option>
+                        ) : refDataError ? (
+                          <option value="">Failed to load priorities</option>
+                        ) : priorities.length === 0 ? (
+                          <option value="">No priorities available</option>
+                        ) : (
+                          priorities.map((pri) => (
+                            <option key={pri.id} value={pri.id}>
+                              {pri.name}
+                            </option>
+                          ))
+                        )}
                       </select>
                       <div
                         style={{
@@ -624,21 +723,28 @@ export default function NewReportPage() {
                         value={selectedBuildingId}
                         onChange={(e) => handleBuildingChange(e.target.value)}
                         required
+                        disabled={isLoadingRefData || buildings.length === 0}
                         style={{
                           width: '100%',
                           padding: '0.625rem 0.75rem',
                           borderRadius: '0.5rem',
                           border: '1px solid #d1d5db',
                           fontSize: '0.875rem',
-                          backgroundColor: '#ffffff',
+                          backgroundColor: isLoadingRefData ? '#f3f4f6' : '#ffffff',
                           outline: 'none',
                         }}
                       >
-                        {buildings.map((b) => (
-                          <option key={b.id} value={b.id}>
-                            {b.name}
-                          </option>
-                        ))}
+                        {isLoadingRefData ? (
+                          <option value="">Loading buildings...</option>
+                        ) : buildings.length === 0 ? (
+                          <option value="">No buildings available</option>
+                        ) : (
+                          buildings.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.name}
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
 
@@ -651,21 +757,28 @@ export default function NewReportPage() {
                         value={selectedFloorId}
                         onChange={(e) => handleFloorChange(e.target.value)}
                         required
+                        disabled={isLoadingFloors || floors.length === 0}
                         style={{
                           width: '100%',
                           padding: '0.625rem 0.75rem',
                           borderRadius: '0.5rem',
                           border: '1px solid #d1d5db',
                           fontSize: '0.875rem',
-                          backgroundColor: '#ffffff',
+                          backgroundColor: isLoadingFloors ? '#f3f4f6' : '#ffffff',
                           outline: 'none',
                         }}
                       >
-                        {floors.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
+                        {isLoadingFloors ? (
+                          <option value="">Loading floors...</option>
+                        ) : floors.length === 0 ? (
+                          <option value="">No floors available</option>
+                        ) : (
+                          floors.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.name}
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
 
@@ -678,21 +791,28 @@ export default function NewReportPage() {
                         value={selectedRoomId}
                         onChange={(e) => setSelectedRoomId(e.target.value)}
                         required
+                        disabled={isLoadingRooms || rooms.length === 0}
                         style={{
                           width: '100%',
                           padding: '0.625rem 0.75rem',
                           borderRadius: '0.5rem',
                           border: '1px solid #d1d5db',
                           fontSize: '0.875rem',
-                          backgroundColor: '#ffffff',
+                          backgroundColor: isLoadingRooms ? '#f3f4f6' : '#ffffff',
                           outline: 'none',
                         }}
                       >
-                        {rooms.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.name}
-                          </option>
-                        ))}
+                        {isLoadingRooms ? (
+                          <option value="">Loading areas...</option>
+                        ) : rooms.length === 0 ? (
+                          <option value="">No areas available</option>
+                        ) : (
+                          rooms.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name}
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
                   </div>

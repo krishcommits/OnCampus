@@ -11,7 +11,7 @@ import {
   MediaUploadUrlResponse,
   MediaDownloadUrlResponse,
 } from '@oncampus/shared';
-import { ApiError, getClientAuthHeaders } from './api-client';
+import { ApiError, getClientAuthHeaders, fetchWithTimeout } from './api-client';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -30,16 +30,20 @@ async function handleResponse<T>(res: Response): Promise<T> {
 
 export const taxonomyApi = {
   async getCategories(): Promise<{ data: IssueCategory[] }> {
-    const res = await fetch(`${API_BASE}/api/v1/categories`, {
+    const headers = await getClientAuthHeaders();
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/categories`, {
       method: 'GET',
+      headers,
       credentials: 'include',
     });
     return handleResponse<{ data: IssueCategory[] }>(res);
   },
 
   async getPriorities(): Promise<{ data: IssuePriority[] }> {
-    const res = await fetch(`${API_BASE}/api/v1/priorities`, {
+    const headers = await getClientAuthHeaders();
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/priorities`, {
       method: 'GET',
+      headers,
       credentials: 'include',
     });
     return handleResponse<{ data: IssuePriority[] }>(res);
@@ -48,9 +52,10 @@ export const taxonomyApi = {
   async validateClassification(
     payload: ValidateReportClassificationRequest,
   ): Promise<ValidatedReportClassificationResponse> {
-    const res = await fetch(`${API_BASE}/api/v1/taxonomy/validate-classification`, {
+    const headers = await getClientAuthHeaders();
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/taxonomy/validate-classification`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...headers, 'Content-Type': 'application/json' },
       credentials: 'include',
       body: JSON.stringify(payload),
     });
@@ -60,32 +65,40 @@ export const taxonomyApi = {
 
 export const locationApi = {
   async getCampuses(): Promise<{ data: Campus[] }> {
-    const res = await fetch(`${API_BASE}/api/v1/locations/campuses`, {
+    const headers = await getClientAuthHeaders();
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/locations/campuses`, {
       method: 'GET',
+      headers,
       credentials: 'include',
     });
     return handleResponse<{ data: Campus[] }>(res);
   },
 
   async getBuildings(campusId: string): Promise<{ data: Building[] }> {
-    const res = await fetch(`${API_BASE}/api/v1/locations/campuses/${campusId}/buildings`, {
+    const headers = await getClientAuthHeaders();
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/locations/campuses/${campusId}/buildings`, {
       method: 'GET',
+      headers,
       credentials: 'include',
     });
     return handleResponse<{ data: Building[] }>(res);
   },
 
   async getFloors(buildingId: string): Promise<{ data: Floor[] }> {
-    const res = await fetch(`${API_BASE}/api/v1/locations/buildings/${buildingId}/floors`, {
+    const headers = await getClientAuthHeaders();
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/locations/buildings/${buildingId}/floors`, {
       method: 'GET',
+      headers,
       credentials: 'include',
     });
     return handleResponse<{ data: Floor[] }>(res);
   },
 
   async getRooms(floorId: string): Promise<{ data: RoomArea[] }> {
-    const res = await fetch(`${API_BASE}/api/v1/locations/floors/${floorId}/rooms`, {
+    const headers = await getClientAuthHeaders();
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/locations/floors/${floorId}/rooms`, {
       method: 'GET',
+      headers,
       credentials: 'include',
     });
     return handleResponse<{ data: RoomArea[] }>(res);
@@ -95,7 +108,7 @@ export const locationApi = {
 export const mediaApi = {
   async requestUploadUrl(payload: RequestMediaUploadUrlRequest): Promise<MediaUploadUrlResponse> {
     const authHeaders = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/media/upload-url`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/media/upload-url`, {
       method: 'POST',
       headers: { ...authHeaders, 'Content-Type': 'application/json' },
       credentials: 'include',
@@ -106,7 +119,7 @@ export const mediaApi = {
 
   async getDownloadUrl(mediaId: string): Promise<MediaDownloadUrlResponse> {
     const authHeaders = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/media/${mediaId}/download-url`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/media/${mediaId}/download-url`, {
       method: 'GET',
       headers: authHeaders,
       credentials: 'include',
@@ -125,7 +138,7 @@ export const mediaApi = {
     }
     const base64 = btoa(binary);
 
-    const res = await fetch(`${API_BASE}/api/v1/media/upload`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/media/upload`, {
       method: 'POST',
       headers: { ...authHeaders, 'Content-Type': 'application/json' },
       credentials: 'include',

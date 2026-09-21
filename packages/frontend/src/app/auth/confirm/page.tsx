@@ -280,27 +280,28 @@ function ConfirmHandler() {
         // Standard student sync & role resolution for email/password signup
         let resolvedRole: 'ADMIN' | 'STUDENT' | 'STAFF' = 'STUDENT';
         try {
-          const user = verifiedSession.user;
-          const meta = (user.user_metadata || {}) as Record<string, string>;
-          const syncRes = await authApi.syncStudent({
-            accessToken: verifiedSession.access_token,
-            providerSubjectId: user.id,
-            email: user.email || '',
-            fullName: meta.full_name || meta.name || '',
-            institution: meta.institution,
-          });
-          if (syncRes?.data?.user?.role) {
-            resolvedRole = syncRes.data.user.role;
+          // 1. Authoritative check: verify if profile already exists in backend PostgreSQL
+          const meRes = await authApi.getMe(verifiedSession.access_token);
+          if (meRes?.data?.user?.role) {
+            resolvedRole = meRes.data.user.role;
           }
-        } catch (syncErr) {
-          console.warn('Student sync notice:', syncErr);
+        } catch {
+          // 2. Profile not yet provisioned in backend: call canonical syncStudent
           try {
-            const meRes = await authApi.getMe(verifiedSession.access_token);
-            if (meRes?.data?.user?.role) {
-              resolvedRole = meRes.data.user.role;
+            const user = verifiedSession.user;
+            const meta = (user.user_metadata || {}) as Record<string, string>;
+            const syncRes = await authApi.syncStudent({
+              accessToken: verifiedSession.access_token,
+              providerSubjectId: user.id,
+              email: user.email || '',
+              fullName: meta.full_name || meta.name || '',
+              institution: meta.institution,
+            });
+            if (syncRes?.data?.user?.role) {
+              resolvedRole = syncRes.data.user.role;
             }
-          } catch (meErr) {
-            console.warn('getMe fallback notice:', meErr);
+          } catch (syncErr) {
+            console.warn('Student sync notice:', syncErr);
           }
         }
 

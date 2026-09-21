@@ -135,10 +135,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const isAmritaDomain =
           userEmail.endsWith('@am.students.amrita.edu') ||
           userEmail.endsWith('.amrita.edu') ||
-          userEmail === 'amrita.edu';
+          userEmail.endsWith('@amrita.edu');
         const isCampusVerified =
           isAmritaDomain ||
           session.user.user_metadata?.campus_verified === true ||
+          (session.user.app_metadata?.provider === 'email' &&
+            !!(session.user.email_confirmed_at || (session.user as unknown as { confirmed_at?: string }).confirmed_at)) ||
           (typeof document !== 'undefined' &&
             document.cookie.includes('oncampus_campus_verified=true'));
 
@@ -274,17 +276,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         authenticatedUser = res.data.user;
         setUser(authenticatedUser);
       } catch {
-        // If backend is momentarily offline or profile not yet indexed,
-        // DO NOT report invalid credentials! The Supabase session is 100% valid.
         const sbUser = data.session.user;
         const meta = (sbUser.user_metadata || {}) as Record<string, string>;
-        authenticatedUser = createFallbackAuthUser(
-          sbUser.id,
-          sbUser.email || normalizedEmail,
-          meta.full_name || meta.name || normalizedEmail.split('@')[0],
-          meta.institution,
-        );
-        setUser(authenticatedUser);
+        try {
+          const syncRes = await authApi.syncStudent({
+            accessToken: data.session.access_token,
+            providerSubjectId: sbUser.id,
+            email: sbUser.email || normalizedEmail,
+            fullName: meta.full_name || meta.name || '',
+            institution: meta.institution,
+          });
+          authenticatedUser = syncRes.data.user;
+          setUser(authenticatedUser);
+        } catch {
+          // If backend is momentarily offline or profile not yet indexed,
+          // DO NOT report invalid credentials! The Supabase session is 100% valid.
+          authenticatedUser = createFallbackAuthUser(
+            sbUser.id,
+            sbUser.email || normalizedEmail,
+            meta.full_name || meta.name || normalizedEmail.split('@')[0],
+            meta.institution,
+          );
+          setUser(authenticatedUser);
+        }
       }
 
       if (typeof document !== 'undefined' && authenticatedUser) {

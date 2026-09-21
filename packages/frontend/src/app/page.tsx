@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../context/auth-context';
+import { createClient } from '../lib/supabase/client';
+import { authApi } from '../lib/api-client';
 
 export default function HomePage() {
   const router = useRouter();
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, refreshUser } = useAuth();
   const [hasAuthToken, setHasAuthToken] = useState(() => {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash || '';
@@ -22,6 +24,8 @@ export default function HomePage() {
     }
     return false;
   });
+  const [isResolvingSession, setIsResolvingSession] = useState(false);
+  const hasCheckedSessionRef = useRef(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -49,10 +53,66 @@ export default function HomePage() {
     if (!isLoading && user) {
       const target = user.role === 'ADMIN' ? '/admin' : '/dashboard';
       router.replace(target);
+      return;
     }
-  }, [user, isLoading, router]);
 
-  if (hasAuthToken || isLoading || user) {
+    // 3. Fallback: If session exists in Supabase but user was not yet provisioned in backend
+    if (!isLoading && !user && !hasCheckedSessionRef.current) {
+      hasCheckedSessionRef.current = true;
+      (async () => {
+        try {
+          const supabase = createClient();
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.access_token) {
+            setIsResolvingSession(true);
+            try {
+              const meRes = await authApi.getMe(session.access_token);
+              if (meRes?.data?.user) {
+                await refreshUser();
+                const target = meRes.data.user.role === 'ADMIN' ? '/admin' : '/dashboard';
+                router.replace(target);
+                return;
+              }
+            } catch {
+              // 404 / not provisioned in backend: sync student if verified
+              const sbUser = session.user;
+              const userEmail = sbUser.email?.toLowerCase().trim() || '';
+              const isAmritaDomain =
+                userEmail.endsWith('@am.students.amrita.edu') ||
+                userEmail.endsWith('.amrita.edu') ||
+                userEmail.endsWith('@amrita.edu');
+              const isVerified =
+                isAmritaDomain ||
+                sbUser.user_metadata?.campus_verified === true ||
+                (sbUser.app_metadata?.provider === 'email' &&
+                  !!(sbUser.email_confirmed_at || (sbUser as unknown as { confirmed_at?: string }).confirmed_at));
+
+              if (isVerified) {
+                const meta = (sbUser.user_metadata || {}) as Record<string, string>;
+                const synced = await authApi.syncStudent({
+                  accessToken: session.access_token,
+                  providerSubjectId: sbUser.id,
+                  email: userEmail,
+                  fullName: meta.full_name || meta.name || '',
+                  institution: meta.institution,
+                });
+                await refreshUser();
+                const target = synced?.data?.user?.role === 'ADMIN' ? '/admin' : '/dashboard';
+                router.replace(target);
+                return;
+              }
+            }
+            setIsResolvingSession(false);
+          }
+        } catch (err) {
+          console.warn('Session check on landing page:', err);
+          setIsResolvingSession(false);
+        }
+      })();
+    }
+  }, [user, isLoading, router, refreshUser]);
+
+  if (hasAuthToken || isLoading || user || isResolvingSession) {
     return (
       <div
         style={{

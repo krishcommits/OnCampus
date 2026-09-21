@@ -290,7 +290,7 @@ export const taxonomyApi = {
     data: Array<{ id: string; name: string; description: string | null; icon: string | null }>;
   }> {
     const headers = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/categories`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/categories`, {
       headers,
       credentials: 'include',
     });
@@ -301,7 +301,7 @@ export const taxonomyApi = {
     data: Array<{ id: string; code: string; name: string; rank_order: number; description: string | null }>;
   }> {
     const headers = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/priorities`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/priorities`, {
       headers,
       credentials: 'include',
     });
@@ -314,7 +314,7 @@ export const locationsApi = {
     data: Array<{ id: string; name: string; code: string | null }>;
   }> {
     const headers = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/locations/campuses`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/locations/campuses`, {
       headers,
       credentials: 'include',
     });
@@ -325,7 +325,7 @@ export const locationsApi = {
     data: Array<{ id: string; name: string; code: string | null; campus_id: string }>;
   }> {
     const headers = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/locations/campuses/${campusId}/buildings`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/locations/campuses/${campusId}/buildings`, {
       headers,
       credentials: 'include',
     });
@@ -336,7 +336,7 @@ export const locationsApi = {
     data: Array<{ id: string; building_id: string; floor_number: number; name: string }>;
   }> {
     const headers = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/locations/buildings/${buildingId}/floors`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/locations/buildings/${buildingId}/floors`, {
       headers,
       credentials: 'include',
     });
@@ -347,7 +347,7 @@ export const locationsApi = {
     data: Array<{ id: string; floor_id: string; name: string; room_number: string | null }>;
   }> {
     const headers = await getClientAuthHeaders();
-    const res = await fetch(`${API_BASE}/api/v1/locations/floors/${floorId}/rooms`, {
+    const res = await fetchWithTimeout(`${API_BASE}/api/v1/locations/floors/${floorId}/rooms`, {
       headers,
       credentials: 'include',
     });
