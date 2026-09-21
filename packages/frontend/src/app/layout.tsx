@@ -4,9 +4,35 @@ import { AuthProvider } from '../context/auth-context';
 import { ThemeProvider } from '../context/theme-context';
 
 export const metadata: Metadata = {
-  title: 'OnCampus — Operations & Facility Platform',
+  metadataBase: new URL('https://www.on-campus.me'),
+  alternates: {
+    canonical: 'https://www.on-campus.me/',
+  },
+  title: {
+    default: 'OnCampus — Operations & Facility Platform',
+    template: '%s | OnCampus',
+  },
   description:
     'A unified, transparent operations and facility management platform for modern university campuses.',
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: 'https://www.on-campus.me/',
+    siteName: 'OnCampus',
+    title: 'OnCampus — Operations & Facility Platform',
+    description:
+      'A unified, transparent operations and facility management platform for modern university campuses.',
+  },
+  twitter: {
+    card: 'summary',
+    title: 'OnCampus — Operations & Facility Platform',
+    description:
+      'A unified, transparent operations and facility management platform for modern university campuses.',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },
